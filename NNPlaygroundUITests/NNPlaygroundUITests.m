@@ -203,26 +203,41 @@
     XCUIElement *done = app.buttons[@"guideDone"];
     XCTAssertTrue([segments waitForExistenceWithTimeout:5]);
     XCTAssertTrue([done waitForExistenceWithTimeout:5]);
-    XCTAssertEqual(segments.buttons.count, 5);
+    XCTAssertEqual(segments.buttons.count, 4);
 
-    NSArray<NSString *> *tabNames = @[@"overview", @"learning_rate", @"activation", @"regularization", @"privacy"];
     XCUIElement *scrollView = app.scrollViews[@"guideScrollView"];
     XCTAssertTrue([scrollView waitForExistenceWithTimeout:5]);
 
-    for (NSUInteger i = 0; i < tabNames.count; i++) {
-        XCUIElement *tab = [segments.buttons elementBoundByIndex:i];
-        XCTAssertTrue(tab.exists);
-        [tab tap];
-        [NSThread sleepForTimeInterval:0.5];
-        NSLog(@"GUIDE_CAPTURE_READY %@-%@", language, tabNames[i]);
-        [NSThread sleepForTimeInterval:1.0];
-        if (i == 2) {
-            [scrollView swipeUp];
-            [NSThread sleepForTimeInterval:0.3];
-            [scrollView swipeDown];
-            [NSThread sleepForTimeInterval:0.3];
-        }
-    }
+    [NSThread sleepForTimeInterval:0.5];
+    NSLog(@"GUIDE_CAPTURE_READY %@-overview", language);
+    [NSThread sleepForTimeInterval:1.0];
+
+    // 验证首页「更多 →」应用内跳转按钮直接切到「激活函数」页
+    XCUIElement *moreAct = app.buttons[@"guideMoreActivation"];
+    [scrollView swipeUp];
+    XCTAssertTrue([moreAct waitForExistenceWithTimeout:5]);
+    [moreAct tap];
+    [NSThread sleepForTimeInterval:0.5];
+    NSLog(@"GUIDE_CAPTURE_READY %@-activation", language);
+    [NSThread sleepForTimeInterval:1.0];
+
+    XCUIElement *regTab = [segments.buttons elementBoundByIndex:2];
+    XCTAssertTrue(regTab.exists);
+    [regTab tap];
+    [NSThread sleepForTimeInterval:0.5];
+    NSLog(@"GUIDE_CAPTURE_READY %@-regularization", language);
+    [NSThread sleepForTimeInterval:1.0];
+
+    XCUIElement *lrTab = [segments.buttons elementBoundByIndex:3];
+    XCTAssertTrue(lrTab.exists);
+    [lrTab tap];
+    [NSThread sleepForTimeInterval:0.5];
+    NSLog(@"GUIDE_CAPTURE_READY %@-learning_rate", language);
+    [NSThread sleepForTimeInterval:1.0];
+    [scrollView swipeUp];
+    [NSThread sleepForTimeInterval:0.5];
+    NSLog(@"GUIDE_CAPTURE_READY %@-learning_rate_image", language);
+    [NSThread sleepForTimeInterval:1.0];
 
     [done tap];
     XCTAssertTrue([app.buttons[@"reviewRun"] waitForExistenceWithTimeout:5]);

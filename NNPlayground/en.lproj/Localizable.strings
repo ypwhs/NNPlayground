@@ -14,61 +14,50 @@
 "set hidden layer" = "Hidden layer: %d";
 "set hidden layers" = "Hidden layers: %d";
 
-/* Built-in offline guide */
+/* Built-in offline guide (faithful to original documentation) */
 "guide.title" = "Guide";
 "guide.done" = "Done";
-"guide.tab.overview" = "Overview";
-"guide.tab.learning_rate" = "Learning Rate";
+"guide.more" = "More →";
+"guide.tab.overview" = "Guide";
 "guide.tab.activation" = "Activation";
 "guide.tab.regularization" = "Regularization";
-"guide.tab.privacy" = "Privacy";
+"guide.tab.learning_rate" = "Learning Rate";
 
-"guide.chart.epoch" = "Epoch";
-"guide.chart.loss" = "Loss";
+"guide.overview.intro_title" = "Introduction";
+"guide.overview.intro_p1" = "This app is inspired by Google TensorFlow's Deep playground. Much of its code draws from the open-source Deep playground project.";
+"guide.overview.intro_p2" = "It aims to make neural networks and artificial intelligence easy to understand. You can watch how a neural network evolves during training, including connection strengths, the features learned by each neuron, and the final output image.";
+"guide.overview.principle_title" = "Principle";
+"guide.overview.principle_body" = "This app uses simple Backpropagation Neural Networks.";
+"guide.overview.params_title" = "Parameters";
+"guide.overview.lr_title" = "Learning Rate";
+"guide.overview.lr_body" = "Increasing the learning rate can significantly speed up training, but setting it poorly can cause oscillations that overshoot the minimum.";
+"guide.overview.act_title" = "Activation function";
+"guide.overview.act_body" = "Activation functions make a neural network's output nonlinear so it can learn nonlinear data.\nThis app includes three activation functions—ReLU, Sigmoid, and Tanh—plus Linear, which is equivalent to having no activation function.";
+"guide.overview.reg_title" = "Regularization function";
+"guide.overview.reg_body" = "Regularization (also called weight decay) shrinks weights to help prevent overfitting.\nThis app provides two regularization functions, L1 and L2, plus a None option.";
 
-"guide.overview.intro_title" = "About This App";
-"guide.overview.intro_body" = "Inspired by Google TensorFlow's Deep Playground, this app offers an interactive way to explore neural networks and AI fundamentals. Watch connection weights, neuron features, and the output heatmap evolve in real time right on your device.";
-"guide.overview.principle_title" = "How It Works";
-"guide.overview.principle_body" = "The app runs a classic Backpropagation Neural Network locally. It uses 2 input coordinates (x₁, x₂), 0 to 5 hidden layers (1 to 8 neurons each), and 1 output neuron with a Tanh activation function for binary classification visualization.";
-"guide.overview.visual_title" = "Visual Legend & Controls";
-"guide.overview.color_positive" = "Positive (+1, Blue)";
-"guide.overview.color_negative" = "Negative (−1, Orange)";
-"guide.overview.visual_body" = "• Colors & Links: Blue represents positive values, orange represents negative values, and gray is near zero. Line thickness reflects weight magnitude.\n• Left Buttons: From top to bottom—Reset, Run/Pause, Single Step, 10× Speed, and Settings.\n• Right Options: Toggle Show Test Data (black-outlined points) and Binary Output (discretized decision boundary).\n• Export Image: Long-press the output heatmap to render a 512×512 image and save it to Photos.";
-
-"guide.lr.formula_title" = "Gradient Descent & Learning Rate";
-"guide.lr.intro_body" = "α is the learning rate, controlling the step size for each weight update along the gradient. A larger α speeds up learning, but too large a step can overshoot the minimum and cause oscillation.";
-"guide.lr.chart_title" = "Convergence Comparison";
-"guide.lr.legend_good" = "Balanced rate (smooth)";
-"guide.lr.legend_high" = "Too high (oscillating)";
-"guide.lr.tips_title" = "Choosing a Learning Rate";
-"guide.lr.tips_body" = "Choose from 11 presets ranging from 0.00001 to 10 (default 0.03):\n• Low (0.00001–0.003): Very stable, though convergence takes more iterations.\n• Balanced (0.01–0.1): Works well for most built-in datasets; 0.03 is a great starting point.\n• High (0.3–10): If the loss curve swings wildly, lower the learning rate.";
-
-"guide.act.intro_title" = "Why Activation Functions?";
-"guide.act.intro_body" = "Activation functions introduce nonlinearity so multi-layer neural networks can learn complex boundaries such as circles, XOR, and spirals.";
-"guide.act.chart_title" = "Curve Comparison";
+"guide.act.image_title" = "Function Graph";
+"guide.act.legend_relu" = "Red: ReLU";
+"guide.act.legend_tanh" = "Blue: Tanh";
+"guide.act.legend_sigmoid" = "Green: Sigmoid";
+"guide.act.legend_linear" = "Purple: Linear";
 "guide.act.relu_title" = "ReLU (Rectified Linear Unit)";
-"guide.act.relu_body" = "Outputs 0 for negative inputs and has a constant slope of 1 for positive inputs. Fast to compute and widely used across modern deep learning.";
-"guide.act.tanh_title" = "Tanh (Hyperbolic Tangent)";
-"guide.act.tanh_body" = "Similar in shape to Sigmoid but zero-centered in the range [−1, 1]. Used as the default activation for hidden layers and the output neuron.";
+"guide.act.relu_body" = "This activation function is widely used in modern deep learning networks.";
 "guide.act.sigmoid_title" = "Sigmoid";
-"guide.act.sigmoid_body" = "Common in early neural networks with output in [0, 1]. Because gradients saturate near the extremes, deep networks may struggle to propagate error back to early layers.";
+"guide.act.sigmoid_body" = "Early neural networks widely used Sigmoid, but due to gradient saturation, errors struggle to propagate back to early layers when a network has more than three layers, making it less effective than ReLU in deep learning.";
+"guide.act.tanh_title" = "Hyperbolic tangent";
+"guide.act.tanh_body" = "Tanh is similar to Sigmoid, except its output range is −1 to 1.";
 "guide.act.linear_title" = "Linear";
-"guide.act.linear_body" = "Equivalent to no nonlinear activation. Stacking linear layers collapses into a single linear transformation and cannot separate nonlinear datasets.";
+"guide.act.linear_body" = "Linear is equivalent to having no activation function: layers only perform matrix multiplication and cannot learn nonlinear data.";
 
-"guide.reg.intro_title" = "Regularization & Weight Decay";
-"guide.reg.intro_body" = "Regularization (weight decay) adds a penalty proportional to the regularization rate (regRate) and the derivative of the penalty term (regulDer) on every weight update to reduce overfitting.";
-"guide.reg.chart_title" = "L1 vs. L2 Penalty";
-"guide.reg.l1_title" = "L1 Regularization";
-"guide.reg.l1_body" = "Applies a constant pull toward zero, pushing weak weights all the way to 0 and producing sparser networks.";
-"guide.reg.l2_title" = "L2 Regularization";
-"guide.reg.l2_body" = "Penalizes large weights more strongly than small ones, encouraging smooth, evenly distributed weights rather than exact zeros.";
-"guide.reg.none_title" = "None";
-"guide.reg.none_body" = "Applies no weight decay. Useful when data has little noise; with higher noise and deeper networks, overfitting becomes more likely.";
+"guide.reg.intro_title" = "Regularization function";
+"guide.reg.intro_p1" = "Enabling regularization adds a decay term to every weight update. The code makes this clear:";
+"guide.reg.intro_p2" = "Here, regularizationRate * regulDer is the regularization rate multiplied by the derivative of the regularization function.";
+"guide.reg.l1_title" = "L1";
+"guide.reg.l1_body" = "L1 can decay weights all the way to 0, making the weight matrix sparse.";
+"guide.reg.l2_title" = "L2";
+"guide.reg.l2_body" = "L2 decays large weights more strongly than small ones, so it does not easily drive weights to 0, producing a more uniform weight matrix.";
 
-"guide.privacy.offline_title" = "Fully Offline & Privacy";
-"guide.privacy.offline_body" = "• 100% Offline: Dataset generation, training, rendering, and this entire guide run locally on your device with no custom or third-party servers and no external webpage links.\n• Zero Data Collection: No accounts, no In-App Purchases, no ads, and no third-party analytics or tracking SDKs. No personal or usage data is collected, stored, or uploaded.";
-"guide.privacy.permission_title" = "System Permission";
-"guide.privacy.permission_body" = "Photo library write-only access (NSPhotoLibraryAddUsageDescription) is requested only when you long-press the heatmap and confirm saving an image. Existing photos are never read or uploaded.";
-"guide.privacy.credits_title" = "Credits & Version";
-"guide.privacy.credits_body" = "Inspired by the open-source Google TensorFlow Deep Playground project. Thank you for learning with this app.";
-"guide.privacy.version_format" = "Version: %@ (Build %@)";
+"guide.lr.title" = "Learning Rate";
+"guide.lr.body" = "Here, α is the learning rate. A larger learning rate speeds up learning, but if it is too large it may overshoot the minimum and cause oscillation.";
+"guide.lr.caption" = "For example, the loss oscillates wildly in the image above.";

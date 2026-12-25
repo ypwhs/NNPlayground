@@ -31,7 +31,7 @@ NNPlayground/
 ├── Assets.xcassets                图标 + 4 张数据集缩略图
 ├── Images.xcassets                Checkmark
 ├── MBProgressHUD.h/.m             导出图 HUD
-├── GuideViewController.swift      纯原生离线内置使用说明页（含 3 张矢量示意图）
+├── GuideViewController.swift      纯原生离线内置使用说明页（4 分页，嵌入两张原版配图）
 ├── NNPlayground-Bridging-Header.h 仅 import AppDelegate.h
 └── NNPlayground.entitlements      工程引用（仅保留 app-sandbox，已移除 network.client）
 ```
@@ -482,7 +482,7 @@ delete[] oldShape
   4. 三个滑条 `setValue` 并调用对应 action（ratio 0.5、noise 0、batch 10）
   5. `layers=2`，隐藏索引 1..5 的按钮，`addLayerAction(addLayerButton)`（加回第 3 层 + reset）
   6. 四个下拉调用 `showSelectedLabel`（学习率、激活、正则、正则率）；激活/正则的 VC 闭包各 reset 一次
-- 介绍按钮先 `hide()` 再调用 `introduce()`，弹出纯原生离线说明页 `GuideViewController`（包含简介、学习率、激活函数、正则化、离线与隐私 5 个分段及 3 张 CoreGraphics 矢量图，零外部链接）。
+- 介绍按钮先 `hide()` 再调用 `introduce()`，弹出纯原生离线说明页 `GuideViewController`（100% 复刻原 GitBook 4 个分页：使用说明、激活函数、正则化函数、学习率，直接嵌入原版 `GuideActivation` 与 `GuideLearningRate` 图片并严格保持原始宽高比，零外部链接）。
 
 ### 7.4 自绘控件
 

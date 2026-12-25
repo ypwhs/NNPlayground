@@ -22,6 +22,7 @@
 @property (nonatomic, readonly) NSInteger sectionCount;
 - (void)selectSection:(NSInteger)index;
 - (NSArray<NSString *> *)renderedTextsForCurrentSection;
+- (NSArray<NSNumber *> *)renderedImageAspectRatioDiffsForCurrentSection;
 @end
 
 @protocol AppOrientationPolicy <NSObject>
@@ -141,7 +142,7 @@
     UIViewController<GuideControllerTesting> *guide = (UIViewController<GuideControllerTesting> *)nav.topViewController;
     XCTAssertNotNil(guide);
     [guide loadViewIfNeeded];
-    XCTAssertEqual(guide.sectionCount, 5);
+    XCTAssertEqual(guide.sectionCount, 4);
 
     NSArray<NSString *> *forbidden = @[@"http://", @"https://", @"gitbooks", @"gitbook"];
     for (NSInteger i = 0; i < guide.sectionCount; i++) {
@@ -155,6 +156,33 @@
                 XCTAssertFalse([lower containsString:token], @"分段 %ld 不应包含外部链接标记 %@", (long)i, token);
             }
         }
+    }
+}
+
+- (void)testGuideOriginalAssetsAndAspectRatio {
+    UIImage *activation = [UIImage imageNamed:@"GuideActivation"];
+    UIImage *learningRate = [UIImage imageNamed:@"GuideLearningRate"];
+    XCTAssertNotNil(activation);
+    XCTAssertNotNil(learningRate);
+    XCTAssertEqualWithAccuracy(activation.size.width * activation.scale, 941.0, 0.5);
+    XCTAssertEqualWithAccuracy(activation.size.height * activation.scale, 632.0, 0.5);
+    XCTAssertEqualWithAccuracy(learningRate.size.width * learningRate.scale, 2216.0, 0.5);
+    XCTAssertEqualWithAccuracy(learningRate.size.height * learningRate.scale, 1748.0, 0.5);
+
+    Class<GuideControllerTesting> guideClass = (Class<GuideControllerTesting>)NSClassFromString(@"NNPlayground.GuideViewController");
+    UINavigationController *nav = [guideClass makeNavigationController];
+    UIViewController<GuideControllerTesting> *guide = (UIViewController<GuideControllerTesting> *)nav.topViewController;
+    guide.view.frame = CGRectMake(0, 0, 720, 600);
+    [guide.view layoutIfNeeded];
+
+    for (NSNumber *section in @[@1, @3]) {
+        [guide selectSection:section.integerValue];
+        guide.view.frame = CGRectMake(0, 0, 720, 600);
+        [guide.view setNeedsLayout];
+        [guide.view layoutIfNeeded];
+        NSArray<NSNumber *> *diffs = [guide renderedImageAspectRatioDiffsForCurrentSection];
+        XCTAssertEqual(diffs.count, 1, @"分段 %@ 应展示 1 张原图", section);
+        XCTAssertLessThan(diffs.firstObject.doubleValue, 0.01, @"分段 %@ 原图应严格保持原始宽高比", section);
     }
 }
 

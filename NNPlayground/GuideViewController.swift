@@ -2,307 +2,13 @@
 //  GuideViewController.swift
 //  NNPlayground
 //
-//  纯原生离线内置使用说明页，零网络请求与零外部网页引用。
+//  纯原生离线内置使用说明页：100% 复刻原 GitBook 四页文案与两张原始配图，零外链与零网络请求。
 //
 
 import UIKit
 
-private enum GuidePalette {
-    static let primaryBlue = UIColor(red: 8.0 / 255.0, green: 119.0 / 255.0, blue: 189.0 / 255.0, alpha: 1.0)
-    static let primaryOrange = UIColor(red: 245.0 / 255.0, green: 147.0 / 255.0, blue: 34.0 / 255.0, alpha: 1.0)
-    static let reluRed = UIColor(red: 229.0 / 255.0, green: 57.0 / 255.0, blue: 53.0 / 255.0, alpha: 1.0)
-    static let sigmoidGreen = UIColor(red: 46.0 / 255.0, green: 125.0 / 255.0, blue: 50.0 / 255.0, alpha: 1.0)
-    static let linearPurple = UIColor(red: 123.0 / 255.0, green: 31.0 / 255.0, blue: 162.0 / 255.0, alpha: 1.0)
-}
-
 private func localized(_ key: String) -> String {
     return NSLocalizedString(key, comment: "")
-}
-
-// MARK: - 矢量示意图视图
-
-private final class GuideChartLegendItem: UIView {
-    init(color: UIColor, title: String) {
-        super.init(frame: .zero)
-        let swatch = UIView()
-        swatch.backgroundColor = color
-        swatch.layer.cornerRadius = 2
-        swatch.translatesAutoresizingMaskIntoConstraints = false
-
-        let label = UILabel()
-        label.text = title
-        label.font = UIFont.systemFont(ofSize: 12, weight: .medium)
-        label.textColor = .secondaryLabel
-        label.adjustsFontForContentSizeCategory = true
-        label.translatesAutoresizingMaskIntoConstraints = false
-
-        addSubview(swatch)
-        addSubview(label)
-        NSLayoutConstraint.activate([
-            swatch.leadingAnchor.constraint(equalTo: leadingAnchor),
-            swatch.centerYAnchor.constraint(equalTo: centerYAnchor),
-            swatch.widthAnchor.constraint(equalToConstant: 14),
-            swatch.heightAnchor.constraint(equalToConstant: 3.5),
-
-            label.leadingAnchor.constraint(equalTo: swatch.trailingAnchor, constant: 5),
-            label.trailingAnchor.constraint(equalTo: trailingAnchor),
-            label.topAnchor.constraint(equalTo: topAnchor),
-            label.bottomAnchor.constraint(equalTo: bottomAnchor),
-        ])
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-}
-
-private func makeLegendRow(_ items: [(UIColor, String)]) -> UIStackView {
-    let row = UIStackView()
-    row.axis = .horizontal
-    row.alignment = .center
-    row.spacing = 14
-    row.distribution = .fillProportionally
-    for (color, title) in items {
-        row.addArrangedSubview(GuideChartLegendItem(color: color, title: title))
-    }
-    let container = UIStackView(arrangedSubviews: [row, UIView()])
-    container.axis = .horizontal
-    container.alignment = .center
-    return container
-}
-
-private class BaseChartView: UIView {
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        backgroundColor = .clear
-        isOpaque = false
-        contentMode = .redraw
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: BaseChartView, _) in
-            view.setNeedsDisplay()
-        }
-    }
-
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-
-    func drawText(_ text: String, at point: CGPoint, alignment: NSTextAlignment = .left,
-                  color: UIColor = .secondaryLabel, font: UIFont = .systemFont(ofSize: 10)) {
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: font,
-            .foregroundColor: color,
-        ]
-        let size = (text as NSString).size(withAttributes: attrs)
-        var origin = point
-        switch alignment {
-        case .center:
-            origin.x -= size.width / 2
-        case .right:
-            origin.x -= size.width
-        default:
-            break
-        }
-        origin.y -= size.height / 2
-        (text as NSString).draw(at: origin, withAttributes: attrs)
-    }
-}
-
-/// 学习率对照示意图：蓝线稳步收敛，橙线因步长过大而振荡。
-private final class LearningRateChartView: BaseChartView {
-    override func draw(_ rect: CGRect) {
-        guard let ctx = UIGraphicsGetCurrentContext() else { return }
-        let plot = CGRect(x: 42, y: 12, width: max(10, bounds.width - 54), height: max(10, bounds.height - 34))
-
-        // 背景网格
-        ctx.setStrokeColor(UIColor.separator.withAlphaComponent(0.35).cgColor)
-        ctx.setLineWidth(0.5)
-        for i in 0...4 {
-            let y = plot.minY + plot.height * CGFloat(i) / 4.0
-            ctx.move(to: CGPoint(x: plot.minX, y: y))
-            ctx.addLine(to: CGPoint(x: plot.maxX, y: y))
-        }
-        ctx.strokePath()
-
-        // 坐标轴
-        ctx.setStrokeColor(UIColor.secondaryLabel.cgColor)
-        ctx.setLineWidth(1.0)
-        ctx.move(to: CGPoint(x: plot.minX, y: plot.minY))
-        ctx.addLine(to: CGPoint(x: plot.minX, y: plot.maxY))
-        ctx.addLine(to: CGPoint(x: plot.maxX, y: plot.maxY))
-        ctx.strokePath()
-
-        drawText(localized("guide.chart.loss"), at: CGPoint(x: 19, y: plot.midY), alignment: .center)
-        drawText(localized("guide.chart.epoch"), at: CGPoint(x: plot.midX, y: plot.maxY + 13), alignment: .center)
-
-        let steps = 160
-        let mapX: (Double) -> CGFloat = { t in plot.minX + plot.width * CGFloat(t / 30.0) }
-        let mapY: (Double) -> CGFloat = { v in plot.maxY - plot.height * CGFloat(v) }
-
-        ctx.saveGState()
-        ctx.clip(to: plot)
-
-        // 橙线：过大学习率产生剧烈抖动
-        ctx.setStrokeColor(GuidePalette.primaryOrange.cgColor)
-        ctx.setLineWidth(2.0)
-        for i in 0...steps {
-            let t = Double(i) / Double(steps) * 30.0
-            let raw = 0.54 + 0.34 * cos(1.45 * t) * exp(-0.012 * t) - 0.11 * sin(2.7 * t)
-            let v = max(0.08, min(0.96, raw))
-            let pt = CGPoint(x: mapX(t), y: mapY(v))
-            if i == 0 { ctx.move(to: pt) } else { ctx.addLine(to: pt) }
-        }
-        ctx.strokePath()
-
-        // 蓝线：合适学习率平稳收敛
-        ctx.setStrokeColor(GuidePalette.primaryBlue.cgColor)
-        ctx.setLineWidth(2.2)
-        for i in 0...steps {
-            let t = Double(i) / Double(steps) * 30.0
-            let v = 0.90 * exp(-0.17 * t) + 0.05
-            let pt = CGPoint(x: mapX(t), y: mapY(v))
-            if i == 0 { ctx.move(to: pt) } else { ctx.addLine(to: pt) }
-        }
-        ctx.strokePath()
-        ctx.restoreGState()
-    }
-}
-
-/// 激活函数曲线对比图：精确绘制 ReLU、Tanh、Sigmoid 与 Linear。
-private final class ActivationCurvesChartView: BaseChartView {
-    override func draw(_ rect: CGRect) {
-        guard let ctx = UIGraphicsGetCurrentContext() else { return }
-        let plot = CGRect(x: 34, y: 12, width: max(10, bounds.width - 46), height: max(10, bounds.height - 32))
-        let xMin = -3.2, xMax = 3.2
-        let yMin = -1.4, yMax = 2.2
-
-        let mapX: (Double) -> CGFloat = { x in plot.minX + plot.width * CGFloat((x - xMin) / (xMax - xMin)) }
-        let mapY: (Double) -> CGFloat = { y in plot.maxY - plot.height * CGFloat((y - yMin) / (yMax - yMin)) }
-
-        // 网格线
-        ctx.setStrokeColor(UIColor.separator.withAlphaComponent(0.35).cgColor)
-        ctx.setLineWidth(0.5)
-        for gx in -3...3 {
-            let px = mapX(Double(gx))
-            ctx.move(to: CGPoint(x: px, y: plot.minY))
-            ctx.addLine(to: CGPoint(x: px, y: plot.maxY))
-        }
-        for gy in -1...2 {
-            let py = mapY(Double(gy))
-            ctx.move(to: CGPoint(x: plot.minX, y: py))
-            ctx.addLine(to: CGPoint(x: plot.maxX, y: py))
-        }
-        ctx.strokePath()
-
-        // 坐标轴 x=0, y=0
-        ctx.setStrokeColor(UIColor.secondaryLabel.cgColor)
-        ctx.setLineWidth(1.0)
-        let originX = mapX(0)
-        let originY = mapY(0)
-        ctx.move(to: CGPoint(x: plot.minX, y: originY))
-        ctx.addLine(to: CGPoint(x: plot.maxX, y: originY))
-        ctx.move(to: CGPoint(x: originX, y: plot.minY))
-        ctx.addLine(to: CGPoint(x: originX, y: plot.maxY))
-        ctx.strokePath()
-
-        // 刻度数字
-        for gx in [-3, -2, -1, 1, 2, 3] {
-            drawText("\(gx)", at: CGPoint(x: mapX(Double(gx)), y: plot.maxY + 11), alignment: .center)
-        }
-        for gy in [-1, 0, 1, 2] {
-            drawText("\(gy)", at: CGPoint(x: plot.minX - 6, y: mapY(Double(gy))), alignment: .right)
-        }
-
-        let curves: [(UIColor, CGFloat, (Double) -> Double)] = [
-            (GuidePalette.linearPurple, 1.8, { $0 }),
-            (GuidePalette.sigmoidGreen, 2.1, { 1.0 / (1.0 + exp(-$0)) }),
-            (GuidePalette.primaryBlue, 2.2, { tanh($0) }),
-            (GuidePalette.reluRed, 2.2, { max(0.0, $0) }),
-        ]
-
-        ctx.saveGState()
-        ctx.clip(to: plot)
-        let samples = 220
-        for (color, lineWidth, fn) in curves {
-            ctx.setStrokeColor(color.cgColor)
-            ctx.setLineWidth(lineWidth)
-            for i in 0...samples {
-                let x = xMin + (xMax - xMin) * Double(i) / Double(samples)
-                let pt = CGPoint(x: mapX(x), y: mapY(fn(x)))
-                if i == 0 { ctx.move(to: pt) } else { ctx.addLine(to: pt) }
-            }
-            ctx.strokePath()
-        }
-        ctx.restoreGState()
-    }
-}
-
-/// 正则化惩罚项对比图：L1（|w|）与 L2（0.5 * w²）。
-private final class RegularizationChartView: BaseChartView {
-    override func draw(_ rect: CGRect) {
-        guard let ctx = UIGraphicsGetCurrentContext() else { return }
-        let plot = CGRect(x: 42, y: 12, width: max(10, bounds.width - 54), height: max(10, bounds.height - 34))
-        let wMin = -2.2, wMax = 2.2
-        let rMin = 0.0, rMax = 2.4
-
-        let mapX: (Double) -> CGFloat = { w in plot.minX + plot.width * CGFloat((w - wMin) / (wMax - wMin)) }
-        let mapY: (Double) -> CGFloat = { r in plot.maxY - plot.height * CGFloat((r - rMin) / (rMax - rMin)) }
-
-        ctx.setStrokeColor(UIColor.separator.withAlphaComponent(0.35).cgColor)
-        ctx.setLineWidth(0.5)
-        for gw in -2...2 {
-            let px = mapX(Double(gw))
-            ctx.move(to: CGPoint(x: px, y: plot.minY))
-            ctx.addLine(to: CGPoint(x: px, y: plot.maxY))
-        }
-        for gr in [0.0, 0.5, 1.0, 1.5, 2.0] {
-            let py = mapY(gr)
-            ctx.move(to: CGPoint(x: plot.minX, y: py))
-            ctx.addLine(to: CGPoint(x: plot.maxX, y: py))
-        }
-        ctx.strokePath()
-
-        ctx.setStrokeColor(UIColor.secondaryLabel.cgColor)
-        ctx.setLineWidth(1.0)
-        ctx.move(to: CGPoint(x: plot.minX, y: plot.maxY))
-        ctx.addLine(to: CGPoint(x: plot.maxX, y: plot.maxY))
-        ctx.move(to: CGPoint(x: mapX(0), y: plot.minY))
-        ctx.addLine(to: CGPoint(x: mapX(0), y: plot.maxY))
-        ctx.strokePath()
-
-        for gw in -2...2 {
-            drawText("\(gw)", at: CGPoint(x: mapX(Double(gw)), y: plot.maxY + 11), alignment: .center)
-        }
-        for gr in [0, 1, 2] {
-            drawText("\(gr)", at: CGPoint(x: plot.minX - 6, y: mapY(Double(gr))), alignment: .right)
-        }
-        drawText("R(w)", at: CGPoint(x: 16, y: plot.midY), alignment: .center)
-        drawText("w", at: CGPoint(x: plot.maxX - 4, y: plot.maxY + 11), alignment: .right)
-
-        ctx.saveGState()
-        ctx.clip(to: plot)
-        let samples = 180
-
-        // L1：|w|
-        ctx.setStrokeColor(GuidePalette.primaryOrange.cgColor)
-        ctx.setLineWidth(2.2)
-        for i in 0...samples {
-            let w = wMin + (wMax - wMin) * Double(i) / Double(samples)
-            let pt = CGPoint(x: mapX(w), y: mapY(abs(w)))
-            if i == 0 { ctx.move(to: pt) } else { ctx.addLine(to: pt) }
-        }
-        ctx.strokePath()
-
-        // L2：0.5 * w²
-        ctx.setStrokeColor(GuidePalette.primaryBlue.cgColor)
-        ctx.setLineWidth(2.2)
-        for i in 0...samples {
-            let w = wMin + (wMax - wMin) * Double(i) / Double(samples)
-            let pt = CGPoint(x: mapX(w), y: mapY(0.5 * w * w))
-            if i == 0 { ctx.move(to: pt) } else { ctx.addLine(to: pt) }
-        }
-        ctx.strokePath()
-        ctx.restoreGState()
-    }
 }
 
 // MARK: - 导航控制器（沿用应用方向策略）
@@ -341,7 +47,7 @@ private final class RegularizationChartView: BaseChartView {
     private var cardViews: [UIView] = []
 
     private(set) var currentSectionIndex: Int = 0
-    var sectionCount: Int { return 5 }
+    var sectionCount: Int { return 4 }
 
     @objc class func makeNavigationController() -> UINavigationController {
         let guide = GuideViewController()
@@ -380,10 +86,9 @@ private final class RegularizationChartView: BaseChartView {
     private func setupSegmentedControl() {
         let titles = [
             localized("guide.tab.overview"),
-            localized("guide.tab.learning_rate"),
             localized("guide.tab.activation"),
             localized("guide.tab.regularization"),
-            localized("guide.tab.privacy"),
+            localized("guide.tab.learning_rate"),
         ]
         for (idx, title) in titles.enumerated() {
             segmentedControl.insertSegment(withTitle: title, at: idx, animated: false)
@@ -433,7 +138,7 @@ private final class RegularizationChartView: BaseChartView {
             scrollView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
 
             contentStack.topAnchor.constraint(equalTo: contentGuide.topAnchor, constant: 8),
-            contentStack.bottomAnchor.constraint(equalTo: contentGuide.bottomAnchor, constant: -(20)),
+            contentStack.bottomAnchor.constraint(equalTo: contentGuide.bottomAnchor, constant: -20),
             contentStack.centerXAnchor.constraint(equalTo: frameGuide.centerXAnchor),
             contentStack.leadingAnchor.constraint(greaterThanOrEqualTo: frameGuide.leadingAnchor, constant: 16),
             contentStack.trailingAnchor.constraint(lessThanOrEqualTo: frameGuide.trailingAnchor, constant: -16),
@@ -451,6 +156,10 @@ private final class RegularizationChartView: BaseChartView {
         dismiss(animated: true)
     }
 
+    @objc private func jumpToSection(_ sender: UIButton) {
+        selectSection(sender.tag)
+    }
+
     func selectSection(_ index: Int) {
         let clamped = max(0, min(sectionCount - 1, index))
         currentSectionIndex = clamped
@@ -466,10 +175,9 @@ private final class RegularizationChartView: BaseChartView {
         let cards: [UIView]
         switch clamped {
         case 0: cards = buildOverviewCards()
-        case 1: cards = buildLearningRateCards()
-        case 2: cards = buildActivationCards()
-        case 3: cards = buildRegularizationCards()
-        default: cards = buildPrivacyCards()
+        case 1: cards = buildActivationCards()
+        case 2: cards = buildRegularizationCards()
+        default: cards = buildLearningRateCards()
         }
 
         for card in cards {
@@ -483,7 +191,9 @@ private final class RegularizationChartView: BaseChartView {
         loadViewIfNeeded()
         var texts: [String] = []
         func collect(from view: UIView) {
-            if let label = view as? UILabel, let text = label.text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if let label = view as? UILabel,
+               let text = label.text,
+               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 texts.append(text)
             }
             for sub in view.subviews {
@@ -494,6 +204,28 @@ private final class RegularizationChartView: BaseChartView {
         return texts
     }
 
+    /// 返回当前分页每个 UIImageView 的渲染宽高比与原图宽高比之差绝对值，用于单测断言零拉伸。
+    func renderedImageAspectRatioDiffsForCurrentSection() -> [NSNumber] {
+        loadViewIfNeeded()
+        view.layoutIfNeeded()
+        var diffs: [NSNumber] = []
+        func collect(from view: UIView) {
+            if let imageView = view as? UIImageView,
+               let image = imageView.image,
+               imageView.bounds.height > 0,
+               image.size.height > 0 {
+                let rendered = imageView.bounds.width / imageView.bounds.height
+                let natural = image.size.width / image.size.height
+                diffs.append(NSNumber(value: Double(abs(rendered - natural))))
+            }
+            for sub in view.subviews {
+                collect(from: sub)
+            }
+        }
+        collect(from: contentStack)
+        return diffs
+    }
+
     private func updateCardBorders() {
         let borderColor = UIColor.separator.withAlphaComponent(0.6).cgColor
         for card in cardViews {
@@ -501,9 +233,9 @@ private final class RegularizationChartView: BaseChartView {
         }
     }
 
-    // MARK: - 卡片构造工具
+    // MARK: - 通用排版组件
 
-    private func makeCard(title: String? = nil, accentColor: UIColor? = nil, views: [UIView]) -> UIView {
+    private func makeCard(title: String? = nil, views: [UIView]) -> UIView {
         let card = UIView()
         card.backgroundColor = .secondarySystemGroupedBackground
         card.layer.cornerRadius = 12
@@ -512,33 +244,17 @@ private final class RegularizationChartView: BaseChartView {
 
         let stack = UIStackView()
         stack.axis = .vertical
-        stack.spacing = 8
+        stack.spacing = 10
         stack.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(stack)
 
         if let title = title {
-            let header = UIStackView()
-            header.axis = .horizontal
-            header.alignment = .center
-            header.spacing = 8
-            if let accent = accentColor {
-                let dot = UIView()
-                dot.backgroundColor = accent
-                dot.layer.cornerRadius = 4
-                dot.translatesAutoresizingMaskIntoConstraints = false
-                NSLayoutConstraint.activate([
-                    dot.widthAnchor.constraint(equalToConstant: 8),
-                    dot.heightAnchor.constraint(equalToConstant: 8),
-                ])
-                header.addArrangedSubview(dot)
-            }
             let titleLabel = UILabel()
             titleLabel.text = title
             titleLabel.font = UIFont.systemFont(ofSize: 16, weight: .semibold)
             titleLabel.textColor = .label
             titleLabel.numberOfLines = 0
-            header.addArrangedSubview(titleLabel)
-            stack.addArrangedSubview(header)
+            stack.addArrangedSubview(titleLabel)
         }
 
         for sub in views {
@@ -552,6 +268,15 @@ private final class RegularizationChartView: BaseChartView {
             stack.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -16),
         ])
         return card
+    }
+
+    private func makeSectionTitle(_ text: String) -> UILabel {
+        let label = UILabel()
+        label.text = text
+        label.font = UIFont.systemFont(ofSize: 14.5, weight: .semibold)
+        label.textColor = .label
+        label.numberOfLines = 0
+        return label
     }
 
     private func makeBodyLabel(_ text: String) -> UILabel {
@@ -585,211 +310,235 @@ private final class RegularizationChartView: BaseChartView {
         return box
     }
 
-    private func makeColorBadgeRow() -> UIView {
-        let stack = UIStackView()
-        stack.axis = .horizontal
-        stack.spacing = 16
-        stack.alignment = .center
-        stack.addArrangedSubview(GuideChartLegendItem(color: GuidePalette.primaryBlue, title: localized("guide.overview.color_positive")))
-        stack.addArrangedSubview(GuideChartLegendItem(color: GuidePalette.primaryOrange, title: localized("guide.overview.color_negative")))
-        stack.addArrangedSubview(UIView())
-        return stack
+    private func makeMoreButton(targetSection: Int, accessibilityId: String) -> UIView {
+        let button = UIButton(type: .system)
+        button.setTitle(localized("guide.more"), for: .normal)
+        button.titleLabel?.font = UIFont.systemFont(ofSize: 14, weight: .medium)
+        button.contentHorizontalAlignment = .leading
+        button.tag = targetSection
+        button.accessibilityIdentifier = accessibilityId
+        button.addTarget(self, action: #selector(jumpToSection(_:)), for: .touchUpInside)
+
+        let row = UIStackView(arrangedSubviews: [button, UIView()])
+        row.axis = .horizontal
+        row.alignment = .center
+        return row
     }
 
-    // MARK: - 5 个分段内容
+    private func makeOriginalImageView(named name: String, accessibilityId: String) -> UIView {
+        let wrapper = UIView()
+        wrapper.backgroundColor = .white
+        wrapper.layer.cornerRadius = 8
+        wrapper.layer.borderWidth = 0.5
+        wrapper.layer.borderColor = UIColor.separator.withAlphaComponent(0.5).cgColor
+        wrapper.clipsToBounds = true
+
+        let imageView = UIImageView(image: UIImage(named: name))
+        imageView.contentMode = .scaleAspectFit
+        imageView.backgroundColor = .white
+        imageView.accessibilityIdentifier = accessibilityId
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+        wrapper.addSubview(imageView)
+
+        NSLayoutConstraint.activate([
+            imageView.topAnchor.constraint(equalTo: wrapper.topAnchor, constant: 4),
+            imageView.bottomAnchor.constraint(equalTo: wrapper.bottomAnchor, constant: -4),
+            imageView.leadingAnchor.constraint(equalTo: wrapper.leadingAnchor, constant: 4),
+            imageView.trailingAnchor.constraint(equalTo: wrapper.trailingAnchor, constant: -4),
+        ])
+
+        if let image = imageView.image, image.size.width > 0 {
+            let ratio = image.size.height / image.size.width
+            imageView.heightAnchor.constraint(equalTo: imageView.widthAnchor, multiplier: ratio).isActive = true
+        }
+        return wrapper
+    }
+
+    private func makeLegendDotItem(color: UIColor, text: String) -> UIView {
+        let container = UIView()
+        let swatch = UIView()
+        swatch.backgroundColor = color
+        swatch.layer.cornerRadius = 2
+        swatch.translatesAutoresizingMaskIntoConstraints = false
+
+        let label = UILabel()
+        label.text = text
+        label.font = UIFont.systemFont(ofSize: 13.5, weight: .regular)
+        label.textColor = .label
+        label.numberOfLines = 0
+        label.translatesAutoresizingMaskIntoConstraints = false
+
+        container.addSubview(swatch)
+        container.addSubview(label)
+        NSLayoutConstraint.activate([
+            swatch.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            swatch.centerYAnchor.constraint(equalTo: container.centerYAnchor),
+            swatch.widthAnchor.constraint(equalToConstant: 14),
+            swatch.heightAnchor.constraint(equalToConstant: 4),
+
+            label.leadingAnchor.constraint(equalTo: swatch.trailingAnchor, constant: 6),
+            label.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            label.topAnchor.constraint(equalTo: container.topAnchor),
+            label.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+        ])
+        return container
+    }
+
+    private func makeDivider() -> UIView {
+        let line = UIView()
+        line.backgroundColor = .separator.withAlphaComponent(0.5)
+        line.translatesAutoresizingMaskIntoConstraints = false
+        line.heightAnchor.constraint(equalToConstant: 0.5).isActive = true
+        return line
+    }
+
+    // MARK: - 4 个原版分页（100% 复刻原 GitBook 结构与顺序）
 
     private func buildOverviewCards() -> [UIView] {
         return [
             makeCard(
                 title: localized("guide.overview.intro_title"),
-                accentColor: GuidePalette.primaryBlue,
-                views: [makeBodyLabel(localized("guide.overview.intro_body"))]
-            ),
-            makeCard(
-                title: localized("guide.overview.principle_title"),
-                views: [makeBodyLabel(localized("guide.overview.principle_body"))]
-            ),
-            makeCard(
-                title: localized("guide.overview.visual_title"),
-                views: [makeColorBadgeRow(), makeBodyLabel(localized("guide.overview.visual_body"))]
-            ),
-        ]
-    }
-
-    private func buildLearningRateCards() -> [UIView] {
-        let chart = LearningRateChartView()
-        chart.translatesAutoresizingMaskIntoConstraints = false
-        chart.heightAnchor.constraint(equalToConstant: 148).isActive = true
-
-        let legend = makeLegendRow([
-            (GuidePalette.primaryBlue, localized("guide.lr.legend_good")),
-            (GuidePalette.primaryOrange, localized("guide.lr.legend_high")),
-        ])
-
-        return [
-            makeCard(
-                title: localized("guide.lr.formula_title"),
-                accentColor: GuidePalette.primaryBlue,
                 views: [
-                    makeFormulaBox(["w ← w − α · ∂J / ∂w"]),
-                    makeBodyLabel(localized("guide.lr.intro_body")),
+                    makeBodyLabel(localized("guide.overview.intro_p1")),
+                    makeBodyLabel(localized("guide.overview.intro_p2")),
                 ]
             ),
             makeCard(
-                title: localized("guide.lr.chart_title"),
-                views: [legend, chart]
+                title: localized("guide.overview.principle_title"),
+                views: [
+                    makeBodyLabel(localized("guide.overview.principle_body")),
+                ]
             ),
             makeCard(
-                title: localized("guide.lr.tips_title"),
-                views: [makeBodyLabel(localized("guide.lr.tips_body"))]
+                title: localized("guide.overview.params_title"),
+                views: [
+                    makeSectionTitle(localized("guide.overview.lr_title")),
+                    makeBodyLabel(localized("guide.overview.lr_body")),
+                    makeMoreButton(targetSection: 3, accessibilityId: "guideMoreLearningRate"),
+                    makeDivider(),
+                    makeSectionTitle(localized("guide.overview.act_title")),
+                    makeBodyLabel(localized("guide.overview.act_body")),
+                    makeMoreButton(targetSection: 1, accessibilityId: "guideMoreActivation"),
+                    makeDivider(),
+                    makeSectionTitle(localized("guide.overview.reg_title")),
+                    makeBodyLabel(localized("guide.overview.reg_body")),
+                    makeMoreButton(targetSection: 2, accessibilityId: "guideMoreRegularization"),
+                ]
             ),
         ]
     }
 
     private func buildActivationCards() -> [UIView] {
-        let chart = ActivationCurvesChartView()
-        chart.translatesAutoresizingMaskIntoConstraints = false
-        chart.heightAnchor.constraint(equalToConstant: 176).isActive = true
-
-        let legend = makeLegendRow([
-            (GuidePalette.reluRed, "ReLU"),
-            (GuidePalette.primaryBlue, "Tanh"),
-            (GuidePalette.sigmoidGreen, "Sigmoid"),
-            (GuidePalette.linearPurple, "Linear"),
+        let legend = UIStackView(arrangedSubviews: [
+            makeLegendDotItem(color: UIColor(red: 184/255, green: 90/255, blue: 88/255, alpha: 1), text: localized("guide.act.legend_relu")),
+            makeLegendDotItem(color: UIColor(red: 111/255, green: 155/255, blue: 194/255, alpha: 1), text: localized("guide.act.legend_tanh")),
+            makeLegendDotItem(color: UIColor(red: 165/255, green: 196/255, blue: 121/255, alpha: 1), text: localized("guide.act.legend_sigmoid")),
+            makeLegendDotItem(color: UIColor(red: 145/255, green: 112/255, blue: 168/255, alpha: 1), text: localized("guide.act.legend_linear")),
         ])
+        legend.axis = .vertical
+        legend.spacing = 6
 
         return [
             makeCard(
-                title: localized("guide.act.intro_title"),
-                views: [makeBodyLabel(localized("guide.act.intro_body"))]
-            ),
-            makeCard(
-                title: localized("guide.act.chart_title"),
-                views: [legend, chart]
-            ),
-            makeCard(
-                title: localized("guide.act.relu_title"),
-                accentColor: GuidePalette.reluRed,
+                title: localized("guide.act.image_title"),
                 views: [
-                    makeFormulaBox([
-                        "f(x)  = max(0, x)",
-                        "f'(x) = 1 (x > 0),  0 (x ≤ 0)",
-                    ]),
-                    makeBodyLabel(localized("guide.act.relu_body")),
+                    makeOriginalImageView(named: "GuideActivation", accessibilityId: "guideActivationImage"),
+                    legend,
                 ]
             ),
             makeCard(
-                title: localized("guide.act.tanh_title"),
-                accentColor: GuidePalette.primaryBlue,
+                title: localized("guide.act.relu_title"),
                 views: [
+                    makeBodyLabel(localized("guide.act.relu_body")),
                     makeFormulaBox([
-                        "f(x)  = (eˣ − e⁻ˣ) / (eˣ + e⁻ˣ)",
-                        "f'(x) = 1 − f(x)²",
+                        "f(x)  = x (x > 0),  0 (x ≤ 0)",
+                        "f'(x) = 1 (x > 0),  0 (x ≤ 0)",
                     ]),
-                    makeBodyLabel(localized("guide.act.tanh_body")),
                 ]
             ),
             makeCard(
                 title: localized("guide.act.sigmoid_title"),
-                accentColor: GuidePalette.sigmoidGreen,
                 views: [
+                    makeBodyLabel(localized("guide.act.sigmoid_body")),
                     makeFormulaBox([
                         "f(x)  = 1 / (1 + e⁻ˣ)",
-                        "f'(x) = f(x) · (1 − f(x))",
+                        "f'(x) = f(x)(1 − f(x))",
                     ]),
-                    makeBodyLabel(localized("guide.act.sigmoid_body")),
+                ]
+            ),
+            makeCard(
+                title: localized("guide.act.tanh_title"),
+                views: [
+                    makeBodyLabel(localized("guide.act.tanh_body")),
+                    makeFormulaBox([
+                        "f(x)  = (eˣ − e⁻ˣ) / (eˣ + e⁻ˣ)",
+                        "f'(x) = 1 − f²(x)",
+                    ]),
                 ]
             ),
             makeCard(
                 title: localized("guide.act.linear_title"),
-                accentColor: GuidePalette.linearPurple,
                 views: [
+                    makeBodyLabel(localized("guide.act.linear_body")),
                     makeFormulaBox([
                         "f(x)  = x",
                         "f'(x) = 1",
                     ]),
-                    makeBodyLabel(localized("guide.act.linear_body")),
                 ]
             ),
         ]
     }
 
     private func buildRegularizationCards() -> [UIView] {
-        let chart = RegularizationChartView()
-        chart.translatesAutoresizingMaskIntoConstraints = false
-        chart.heightAnchor.constraint(equalToConstant: 148).isActive = true
-
-        let legend = makeLegendRow([
-            (GuidePalette.primaryOrange, "L1: |w|"),
-            (GuidePalette.primaryBlue, "L2: ½w²"),
-        ])
-
         return [
             makeCard(
                 title: localized("guide.reg.intro_title"),
-                accentColor: GuidePalette.primaryOrange,
                 views: [
+                    makeBodyLabel(localized("guide.reg.intro_p1")),
                     makeFormulaBox([
-                        "weight -= lr × (accErrorDer + regRate × regulDer)",
-                        "          / numAccumulatedDers",
+                        "link->weight -= learningRate * (link->accErrorDer + regularizationRate * regulDer) / link->numAccumulatedDers;",
                     ]),
-                    makeBodyLabel(localized("guide.reg.intro_body")),
+                    makeBodyLabel(localized("guide.reg.intro_p2")),
                 ]
             ),
             makeCard(
-                title: localized("guide.reg.chart_title"),
-                views: [legend, chart]
-            ),
-            makeCard(
                 title: localized("guide.reg.l1_title"),
-                accentColor: GuidePalette.primaryOrange,
                 views: [
-                    makeFormulaBox([
-                        "R(w)  = |w|",
-                        "R'(w) = sign(w)",
-                    ]),
                     makeBodyLabel(localized("guide.reg.l1_body")),
+                    makeFormulaBox([
+                        "f(x)  = abs(x)",
+                        "f'(x) = sign(x)",
+                    ]),
                 ]
             ),
             makeCard(
                 title: localized("guide.reg.l2_title"),
-                accentColor: GuidePalette.primaryBlue,
                 views: [
-                    makeFormulaBox([
-                        "R(w)  = ½ w²",
-                        "R'(w) = w",
-                    ]),
                     makeBodyLabel(localized("guide.reg.l2_body")),
+                    makeFormulaBox([
+                        "f(x)  = ½ x²",
+                        "f'(x) = x",
+                    ]),
                 ]
-            ),
-            makeCard(
-                title: localized("guide.reg.none_title"),
-                views: [makeBodyLabel(localized("guide.reg.none_body"))]
             ),
         ]
     }
 
-    private func buildPrivacyCards() -> [UIView] {
-        let info = Bundle.main.infoDictionary
-        let version = info?["CFBundleShortVersionString"] as? String ?? "-"
-        let build = info?["CFBundleVersion"] as? String ?? "-"
-        let versionText = String(format: localized("guide.privacy.version_format"), version, build)
-
+    private func buildLearningRateCards() -> [UIView] {
         return [
             makeCard(
-                title: localized("guide.privacy.offline_title"),
-                accentColor: GuidePalette.primaryBlue,
-                views: [makeBodyLabel(localized("guide.privacy.offline_body"))]
-            ),
-            makeCard(
-                title: localized("guide.privacy.permission_title"),
-                views: [makeBodyLabel(localized("guide.privacy.permission_body"))]
-            ),
-            makeCard(
-                title: localized("guide.privacy.credits_title"),
+                title: localized("guide.lr.title"),
                 views: [
-                    makeBodyLabel(localized("guide.privacy.credits_body")),
-                    makeFormulaBox([versionText]),
+                    makeFormulaBox([
+                        "Wᵢⱼ⁽ˡ⁾ = Wᵢⱼ⁽ˡ⁾ − α · ∂J(W, b) / ∂Wᵢⱼ⁽ˡ⁾",
+                    ]),
+                    makeBodyLabel(localized("guide.lr.body")),
+                ]
+            ),
+            makeCard(
+                views: [
+                    makeOriginalImageView(named: "GuideLearningRate", accessibilityId: "guideLearningRateImage"),
+                    makeBodyLabel(localized("guide.lr.caption")),
                 ]
             ),
         ]
