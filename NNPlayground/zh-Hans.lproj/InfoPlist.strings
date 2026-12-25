@@ -1,0 +1,2 @@
+"CFBundleDisplayName" = "神经网络";
+"NSPhotoLibraryAddUsageDescription" = "用于将训练好的神经网络热力图保存到相册。";

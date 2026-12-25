@@ -24,6 +24,7 @@
 		A19CD77A1CC89DE700E8CDF9 /* Network.mm in Sources */ = {isa = PBXBuildFile; fileRef = A19CD7761CC89DE700E8CDF9 /* Network.mm */; };
 		A19CD77B1CC89DE700E8CDF9 /* Util.mm in Sources */ = {isa = PBXBuildFile; fileRef = A19CD7781CC89DE700E8CDF9 /* Util.mm */; };
 		A1FC705129166CFB00EA3EE7 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = A1FC705329166CFB00EA3EE7 /* Localizable.strings */; };
+		A1B2C3D42D20000100AA1102 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42D20000200AA1102 /* InfoPlist.strings */; };
 		A1FC7061291679F300EA3EE7 /* SpreadView.xib in Resources */ = {isa = PBXBuildFile; fileRef = A1FC7063291679F300EA3EE7 /* SpreadView.xib */; };
 		AB0B6FDC1CFC6D9000D5BB06 /* Helper.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0B6FDB1CFC6D9000D5BB06 /* Helper.swift */; };
 		A1B2C3D42D10000200AA1101 /* GuideViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42D10000100AA1101 /* GuideViewController.swift */; };
@@ -96,6 +97,8 @@
 		A1FC704E29166B7E00EA3EE7 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Main.strings; sourceTree = "<group>"; };
 		A1FC705229166CFB00EA3EE7 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		A1FC705629166D6600EA3EE7 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		A1B2C3D42D20000300AA1102 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		A1B2C3D42D20000400AA1102 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		A1FC7062291679F300EA3EE7 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/SpreadView.xib; sourceTree = "<group>"; };
 		A1FC7064291679F800EA3EE7 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/SpreadView.strings; sourceTree = "<group>"; };
 		A1FC7065291679FA00EA3EE7 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/SpreadView.strings"; sourceTree = "<group>"; };
@@ -184,6 +187,7 @@
 				A19CD74E1CC89D5300E8CDF9 /* LaunchScreen.storyboard */,
 				A19CD7511CC89D5300E8CDF9 /* Info.plist */,
 				A1FC705329166CFB00EA3EE7 /* Localizable.strings */,
+				A1B2C3D42D20000200AA1102 /* InfoPlist.strings */,
 				A19CD7401CC89D5300E8CDF9 /* Supporting Files */,
 				A15F49E71CC8B14000409DA5 /* NNPlayground-Bridging-Header.h */,
 				A185E5FE1CCBD3A900CB8A4A /* Images.xcassets */,
@@ -376,6 +380,7 @@
 				A19CD7501CC89D5300E8CDF9 /* LaunchScreen.storyboard in Resources */,
 				A185E5FF1CCBD3A900CB8A4A /* Images.xcassets in Resources */,
 				A1FC705129166CFB00EA3EE7 /* Localizable.strings in Resources */,
+				A1B2C3D42D20000100AA1102 /* InfoPlist.strings in Resources */,
 				A1FC7061291679F300EA3EE7 /* SpreadView.xib in Resources */,
 				A19CD74D1CC89D5300E8CDF9 /* Assets.xcassets in Resources */,
 				AB6C37F61CDA4D15004AAAE9 /* DropDownCell.xib in Resources */,
@@ -490,6 +495,15 @@
 				A1FC705629166D6600EA3EE7 /* zh-Hans */,
 			);
 			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+		A1B2C3D42D20000200AA1102 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				A1B2C3D42D20000300AA1102 /* en */,
+				A1B2C3D42D20000400AA1102 /* zh-Hans */,
+			);
+			name = InfoPlist.strings;
 			sourceTree = "<group>";
 		};
 		A1FC7063291679F300EA3EE7 /* SpreadView.xib */ = {

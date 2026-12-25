@@ -61,3 +61,11 @@
 "guide.lr.title" = "学习率";
 "guide.lr.body" = "其中 α 就是学习速率，学习率越大，学习速度越快，但是学习率太大的副作用是可能会跳过最低点，从而造成振荡。";
 "guide.lr.caption" = "比如图中的误差会剧烈抖动。";
+"guide.zoom_hint" = "轻点图片可全屏缩放查看";
+
+/* 保存图像到相册 */
+"save.title" = "保存到相册";
+"save.cancel" = "取消";
+"save.confirm" = "确定";
+"save.generating" = "生成图像中";
+"save.success" = "成功保存到相册";

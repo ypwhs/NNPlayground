@@ -38,6 +38,97 @@ private func localized(_ key: String) -> String {
     }
 }
 
+// MARK: - 原图全屏缩放查看器
+
+private final class GuideImageZoomViewController: UIViewController, UIScrollViewDelegate {
+    private let image: UIImage
+    private let imageTitle: String
+    private let scrollView = UIScrollView()
+    private let imageView = UIImageView()
+
+    init(image: UIImage, title: String) {
+        self.image = image
+        self.imageTitle = title
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .white
+        title = imageTitle
+
+        let doneButton = UIBarButtonItem(
+            title: localized("guide.done"),
+            style: .done,
+            target: self,
+            action: #selector(closeZoom)
+        )
+        doneButton.accessibilityIdentifier = "guideZoomDone"
+        navigationItem.rightBarButtonItem = doneButton
+
+        scrollView.delegate = self
+        scrollView.minimumZoomScale = 1.0
+        scrollView.maximumZoomScale = 4.0
+        scrollView.showsHorizontalScrollIndicator = false
+        scrollView.showsVerticalScrollIndicator = false
+        scrollView.backgroundColor = .white
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(scrollView)
+
+        imageView.image = image
+        imageView.contentMode = .scaleAspectFit
+        imageView.backgroundColor = .white
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+        scrollView.addSubview(imageView)
+
+        let safe = view.safeAreaLayoutGuide
+        let frameGuide = scrollView.frameLayoutGuide
+        let contentGuide = scrollView.contentLayoutGuide
+        NSLayoutConstraint.activate([
+            scrollView.topAnchor.constraint(equalTo: safe.topAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
+            scrollView.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
+
+            imageView.topAnchor.constraint(equalTo: contentGuide.topAnchor),
+            imageView.bottomAnchor.constraint(equalTo: contentGuide.bottomAnchor),
+            imageView.leadingAnchor.constraint(equalTo: contentGuide.leadingAnchor),
+            imageView.trailingAnchor.constraint(equalTo: contentGuide.trailingAnchor),
+            imageView.widthAnchor.constraint(equalTo: frameGuide.widthAnchor),
+            imageView.heightAnchor.constraint(equalTo: frameGuide.heightAnchor),
+        ])
+
+        let doubleTap = UITapGestureRecognizer(target: self, action: #selector(handleDoubleTap(_:)))
+        doubleTap.numberOfTapsRequired = 2
+        scrollView.addGestureRecognizer(doubleTap)
+    }
+
+    func viewForZooming(in scrollView: UIScrollView) -> UIView? {
+        return imageView
+    }
+
+    @objc private func handleDoubleTap(_ gesture: UITapGestureRecognizer) {
+        if scrollView.zoomScale > 1.05 {
+            scrollView.setZoomScale(1.0, animated: true)
+        } else {
+            let point = gesture.location(in: imageView)
+            let targetScale: CGFloat = 2.5
+            let w = scrollView.bounds.width / targetScale
+            let h = scrollView.bounds.height / targetScale
+            let rect = CGRect(x: point.x - w / 2, y: point.y - h / 2, width: w, height: h)
+            scrollView.zoom(to: rect, animated: true)
+        }
+    }
+
+    @objc private func closeZoom() {
+        dismiss(animated: true)
+    }
+}
+
 // MARK: - 内置说明主页面
 
 @objcMembers final class GuideViewController: UIViewController {
@@ -325,7 +416,13 @@ private func localized(_ key: String) -> String {
         return row
     }
 
-    private func makeOriginalImageView(named name: String, accessibilityId: String) -> UIView {
+    private var zoomImages: [String: (image: UIImage, title: String)] = [:]
+
+    private func makeOriginalImageView(named name: String, accessibilityId: String, title: String) -> UIView {
+        let container = UIStackView()
+        container.axis = .vertical
+        container.spacing = 6
+
         let wrapper = UIView()
         wrapper.backgroundColor = .white
         wrapper.layer.cornerRadius = 8
@@ -333,12 +430,21 @@ private func localized(_ key: String) -> String {
         wrapper.layer.borderColor = UIColor.separator.withAlphaComponent(0.5).cgColor
         wrapper.clipsToBounds = true
 
-        let imageView = UIImageView(image: UIImage(named: name))
+        let image = UIImage(named: name)
+        let imageView = UIImageView(image: image)
         imageView.contentMode = .scaleAspectFit
         imageView.backgroundColor = .white
+        imageView.isUserInteractionEnabled = true
         imageView.accessibilityIdentifier = accessibilityId
+        imageView.accessibilityHint = localized("guide.zoom_hint")
         imageView.translatesAutoresizingMaskIntoConstraints = false
         wrapper.addSubview(imageView)
+
+        if let image = image {
+            zoomImages[accessibilityId] = (image: image, title: title)
+            let tap = UITapGestureRecognizer(target: self, action: #selector(openZoomedImage(_:)))
+            imageView.addGestureRecognizer(tap)
+        }
 
         NSLayoutConstraint.activate([
             imageView.topAnchor.constraint(equalTo: wrapper.topAnchor, constant: 4),
@@ -351,7 +457,29 @@ private func localized(_ key: String) -> String {
             let ratio = image.size.height / image.size.width
             imageView.heightAnchor.constraint(equalTo: imageView.widthAnchor, multiplier: ratio).isActive = true
         }
-        return wrapper
+
+        let hint = UILabel()
+        hint.text = localized("guide.zoom_hint")
+        hint.font = UIFont.systemFont(ofSize: 12, weight: .regular)
+        hint.textColor = .secondaryLabel
+        hint.textAlignment = .right
+
+        container.addArrangedSubview(wrapper)
+        container.addArrangedSubview(hint)
+        return container
+    }
+
+    @objc private func openZoomedImage(_ gesture: UITapGestureRecognizer) {
+        guard let id = gesture.view?.accessibilityIdentifier,
+              let entry = zoomImages[id],
+              presentedViewController == nil else {
+            return
+        }
+        let zoomVC = GuideImageZoomViewController(image: entry.image, title: entry.title)
+        let nav = GuideNavigationController(rootViewController: zoomVC)
+        nav.overrideUserInterfaceStyle = .light
+        nav.modalPresentationStyle = .fullScreen
+        present(nav, animated: true)
     }
 
     private func makeLegendDotItem(color: UIColor, text: String) -> UIView {
@@ -442,7 +570,7 @@ private func localized(_ key: String) -> String {
             makeCard(
                 title: localized("guide.act.image_title"),
                 views: [
-                    makeOriginalImageView(named: "GuideActivation", accessibilityId: "guideActivationImage"),
+                    makeOriginalImageView(named: "GuideActivation", accessibilityId: "guideActivationImage", title: localized("guide.act.image_title")),
                     legend,
                 ]
             ),
@@ -537,7 +665,7 @@ private func localized(_ key: String) -> String {
             ),
             makeCard(
                 views: [
-                    makeOriginalImageView(named: "GuideLearningRate", accessibilityId: "guideLearningRateImage"),
+                    makeOriginalImageView(named: "GuideLearningRate", accessibilityId: "guideLearningRateImage", title: localized("guide.lr.title")),
                     makeBodyLabel(localized("guide.lr.caption")),
                 ]
             ),

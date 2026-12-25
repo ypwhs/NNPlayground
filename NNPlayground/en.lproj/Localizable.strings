@@ -61,3 +61,11 @@
 "guide.lr.title" = "Learning Rate";
 "guide.lr.body" = "Here, α is the learning rate. A larger learning rate speeds up learning, but if it is too large it may overshoot the minimum and cause oscillation.";
 "guide.lr.caption" = "For example, the loss oscillates wildly in the image above.";
+"guide.zoom_hint" = "Tap image to zoom";
+
+/* Save heatmap image to Photos */
+"save.title" = "Save to Photos";
+"save.cancel" = "Cancel";
+"save.confirm" = "Save";
+"save.generating" = "Generating image...";
+"save.success" = "Saved to Photos";
