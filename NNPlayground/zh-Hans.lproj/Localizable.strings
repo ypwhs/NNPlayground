@@ -13,3 +13,59 @@
 "set batch size" = "批处理大小: %d";
 "set hidden layer" = "隐藏层数: %d";
 "set hidden layers" = "隐藏层数: %d";
+
+/* 内置离线使用说明（原版文案） */
+"guide.title" = "使用说明";
+"guide.done" = "完成";
+"guide.more" = "更多 →";
+"guide.tab.overview" = "使用说明";
+"guide.tab.activation" = "激活函数";
+"guide.tab.regularization" = "正则化函数";
+"guide.tab.learning_rate" = "学习率";
+
+"guide.overview.intro_title" = "介绍";
+"guide.overview.intro_p1" = "这是一个受 Google Tensorflow 的 Deep playground 启发而制作的应用。本程序大量代码都借鉴了开源项目 Deep playground。";
+"guide.overview.intro_p2" = "本程序致力于普及神经网络、人工智能的相关知识。通过本程序可以直观地感受到神经网络训练过程中的变化，包括连接的强弱、每个结点负责识别的特征和最终输出的图像等。";
+"guide.overview.principle_title" = "原理";
+"guide.overview.principle_body" = "本程序使用的神经网络是简单的反向传导神经网络（Backpropagation Neural Networks）。";
+"guide.overview.params_title" = "参数介绍";
+"guide.overview.lr_title" = "学习速率";
+"guide.overview.lr_body" = "提高学习速率可以显著增加学习速度，但是选择不当就会造成振荡，在学习的过程中跃过最低点。";
+"guide.overview.act_title" = "激活函数（Activation function）";
+"guide.overview.act_body" = "激活函数的作用是将神经网络的输出非线性化，使神经网络能够处理非线性数据。\n本程序有三个激活函数，分别是ReLU、Sigmoid和Tanh。还有一个Linear相当于没有激活函数。";
+"guide.overview.reg_title" = "正则化函数（Regularization function）";
+"guide.overview.reg_body" = "正则化也称权重衰减（Weight decay），目的是降低权值（Weight），防止过拟合。\n本程序有两个正则化函数，分别是L1和L2，以及一个None选项。";
+
+"guide.act.image_title" = "函数图像";
+"guide.act.legend_relu" = "红色：ReLU";
+"guide.act.legend_tanh" = "蓝色：Tanh";
+"guide.act.legend_sigmoid" = "绿色：Sigmoid";
+"guide.act.legend_linear" = "紫色：Linear";
+"guide.act.relu_title" = "ReLU（Rectified Linear Unit）";
+"guide.act.relu_body" = "此激活函数广泛应用于各种深度学习网络中。";
+"guide.act.sigmoid_title" = "S形函数（Sigmoid）";
+"guide.act.sigmoid_body" = "此激活函数早期广泛应用于神经网络中，但是由于梯度饱和问题，超过三层时误差就无法传到最初的层了，因此在深度学习中效果不如ReLU。";
+"guide.act.tanh_title" = "双曲正切函数（Hyperbolic tangent）";
+"guide.act.tanh_body" = "双曲正切函数简称Tanh函数，类似于Sigmoid函数，不过函数值范围是－1~1。";
+"guide.act.linear_title" = "线性（Linear）";
+"guide.act.linear_body" = "线性相当于没有激活函数，每层之间直接进行矩阵乘法，无法学习非线性数据。";
+
+"guide.reg.intro_title" = "正则化函数";
+"guide.reg.intro_p1" = "带有正则化参数意味着每一次权重更新的时候都会添加一个衰减项，此处看代码更加直观：";
+"guide.reg.intro_p2" = "这里的 regularizationRate * regulDer 就是正则率乘以正则化函数的导数。";
+"guide.reg.l1_title" = "L1";
+"guide.reg.l1_body" = "L1可以将权值一直衰减到0，因此它能将权值矩阵变稀疏。";
+"guide.reg.l2_title" = "L2";
+"guide.reg.l2_body" = "L2对大的数衰减大，对小的数衰减小，因此它不是那么容易将权重衰减到0，但是它可以获得一个比较均匀的权值矩阵。";
+
+"guide.lr.title" = "学习率";
+"guide.lr.body" = "其中 α 就是学习速率，学习率越大，学习速度越快，但是学习率太大的副作用是可能会跳过最低点，从而造成振荡。";
+"guide.lr.caption" = "比如图中的误差会剧烈抖动。";
+"guide.zoom_hint" = "轻点图片可全屏缩放查看";
+
+/* 保存图像到相册 */
+"save.title" = "保存到相册";
+"save.cancel" = "取消";
+"save.confirm" = "确定";
+"save.generating" = "生成图像中";
+"save.success" = "成功保存到相册";

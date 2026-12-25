@@ -1,0 +1,2 @@
+"CFBundleDisplayName" = "NeuralNetworks";
+"NSPhotoLibraryAddUsageDescription" = "Used to save the trained neural network heatmap image to Photos.";

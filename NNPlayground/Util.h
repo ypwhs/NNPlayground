@@ -23,7 +23,7 @@ double drand(double a, double b);
 enum ActivationFunction{ReLU, Tanh, Sigmoid, Linear};
 enum RegularizationFunction{None, L1, L2};
 
-auto rNone =     [](double w){return w;};
+auto rNone =     [](double w){return 0.0;};
 auto rL1 =       [](double w){return abs(w);};
 auto rderL1 =    [](double w){return (double)((w>0) - (w<0));};
 auto rL2 =       [](double w){return 0.5 * w * w;};

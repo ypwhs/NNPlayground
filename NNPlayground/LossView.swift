@@ -35,7 +35,7 @@ import UIKit
     }
 
     override func draw(_ rect: CGRect) {
-        if train.count < 1{
+        guard train.count >= 2, test.count >= train.count else {
             return
         }
         let context = UIGraphicsGetCurrentContext();
@@ -58,7 +58,10 @@ import UIKit
         }
         
         min *= 0.9
-        let delta = (max - min)*1.1
+        var delta = (max - min)*1.1
+        if delta <= 0 || !delta.isFinite {
+            delta = 1.0
+        }
         
         let plot = Self.plotBounds(for: bounds, safeAreaInsets: safeAreaInsets,
                                    windowSafeAreaInsets: window?.safeAreaInsets ?? .zero)

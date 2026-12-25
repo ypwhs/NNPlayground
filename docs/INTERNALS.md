@@ -3,7 +3,7 @@
 本文记录代码路径、数据流和实现事实。修改约束见 [AGENTS.md](../AGENTS.md)。
 
 - 工程：target `NNPlayground`，scheme `NNPlayground`，bundle id `com.yangpeiwen.NNPlayground2`，Swift 5，C++ `gnu++0x`，最低 iOS 17.0，iPhone/iPad 横屏。
-- 依赖：无 SPM/CocoaPods；`MBProgressHUD`、`Reachability` 为源码内置。
+- 依赖：无 SPM/CocoaPods；仅源码内置 `MBProgressHUD`（已移除 `Reachability` 与 `SafariServices` 外链）。
 - 术语：`layers` 为总层数（含输入/输出），hidden = `layers - 2`；`networkShape` 为每层结点数（0-based）；epoch 为遍历训练集次数 × `trainBatch`；小图为结点 100×100 缩略图，大图为 512×512 导出图。
 
 ## 1. 源码结构
@@ -31,10 +31,9 @@ NNPlayground/
 ├── Assets.xcassets                图标 + 4 张数据集缩略图
 ├── Images.xcassets                Checkmark
 ├── MBProgressHUD.h/.m             导出图 HUD
-├── Reachability.h/.m              仅桥接头引用
-├── NNPlayground-Bridging-Header.h 只 import Reachability.h
-├── NNPlayground.entitlements      工程引用
-└── NNPlayground 2.entitlements    工程未引用
+├── GuideViewController.swift      纯原生离线内置使用说明页（4 分页，嵌入两张原版配图）
+├── NNPlayground-Bridging-Header.h 仅 import AppDelegate.h
+└── NNPlayground.entitlements      工程引用（仅保留 app-sandbox，已移除 network.client）
 ```
 
 ## 2. 生命周期与线程
@@ -433,7 +432,7 @@ nodeW  = min(50, height - 5*screenScale)
 | SpreadView 闭包 | VC 行为 |
 |---|---|
 | `regenerate` | `resetNetworkShape()`：shape `{2,4,1}`、layers 3、reset |
-| `introduce(url)` | `exOpenURL` → `SFSafariViewController` |
+| `introduce` | `presentGuide` → 弹出纯原生离线 `GuideViewController`（导航容器 `GuideNavigationController`） |
 | `addNode(layer,delta)` | `networkShape[layer] += delta`，clamp 1..8，reset，返回新值 |
 | `setRatio(n)` | `ratio=(n+1)/10`，变化时 `updateDataset` |
 | `setNoise(n)` | `noise=n/20`，变化时 `updateDataset` |
@@ -483,7 +482,7 @@ delete[] oldShape
   4. 三个滑条 `setValue` 并调用对应 action（ratio 0.5、noise 0、batch 10）
   5. `layers=2`，隐藏索引 1..5 的按钮，`addLayerAction(addLayerButton)`（加回第 3 层 + reset）
   6. 四个下拉调用 `showSelectedLabel`（学习率、激活、正则、正则率）；激活/正则的 VC 闭包各 reset 一次
-- 介绍按钮先 `hide()` 再调用 `introduce`，URL 为 `https://ypwhs.gitbooks.io/nnplayground/content/`。
+- 介绍按钮先 `hide()` 再调用 `introduce()`，弹出纯原生离线说明页 `GuideViewController`（100% 复刻原 GitBook 4 个分页：使用说明、激活函数、正则化函数、学习率，直接嵌入原版 `GuideActivation` 与 `GuideLearningRate` 图片并严格保持原始宽高比，零外部链接）。
 
 ### 7.4 自绘控件
 
@@ -519,26 +518,26 @@ delete[] oldShape
   - `LaunchScreen.strings`：启动图文字
 - Base storyboard/xib 为中文；en.lproj 为英文。
 - 图片：`Assets.xcassets` 有 AppIcon 与 `CircleData`/`GaussianData`/`ExclusiveOrData`/`SpiralData`（200×200）；`Images.xcassets` 有 Checkmark。
-- 存图/相册提示为 `ViewController.mm` 中的中文字符串，未走 `NSLocalizedString`。
-- 工程没有 `InfoPlist.strings`。
+- 存图/相册提示均已通过 `Localizable.strings` 的 `save.*` 键走 `NSLocalizedString` 中英文本地化。
+- 工程已新增 `InfoPlist.strings`（`en` / `zh-Hans`），本地化 `CFBundleDisplayName` 与 `NSPhotoLibraryAddUsageDescription`。
 
 ## 8. 代码事实
 
-- `resetNetwork` 初始 `trainLoss = loss / testNum`。
-- `Node::~Node`：`delete outputBitmap`；分配处为 `new unsigned int[...]`。
-- `Node::getImage`：每次 `CGColorSpaceCreateDeviceRGB()`，无 `CGColorSpaceRelease`。
+- `resetNetwork` 传入全局 `regularization`（修复切换 L1/L2 后重建网络仍强制使用 `None` 的缺陷），并将初始 `trainLoss` 修正为 `trainNum > 0 ? loss / trainNum : 0`。
+- `Node::~Node` 已改为 `delete[] outputBitmap`；`Node::getImage` 与 `generateBigOutputImage` 均已显式 `CGColorSpaceRelease`。
 - `getHeatData`：UI block 在 `unlock` 后执行；block 读取全局 `network`/位图；后台下一帧 `getHeatData` 写同一 `outputBitmap`。
-- `generateBigOutputImage`：在 utility 队列读 `network`/`inputs`，不持 `networkLock`；`resetNetwork` 在主线程 `delete oldNetwork`。
-- `longpressAction`：`UIAlertControllerStyleActionSheet`，未设置 `popoverPresentationController.sourceView`/`sourceRect`。
-- Photo：`longpressAction` 中 action sheet 的 `ok` handler 调用 `UIImageWriteToSavedPhotosAlbum`；Info.plist 声明 `NSPhotoLibraryAddUsageDescription`，未声明 `NSPhotoLibraryUsageDescription`（只写不读）。
-- `rNone` 返回 `w`；`updateWeights` 对每条边计算 `λ*reg'(w)/N`。
+- `generateBigOutputImage`：已使用局部 `localInputs[2]` 并在前向遍历期间持有 `networkLock`，避免与训练线程及重置流程冲突。
+- `longpressAction`：`UIAlertControllerStyleActionSheet` 已在 iPad 端设置 `popoverPresentationController.sourceView`/`sourceRect` 锚定到 `_heatMap`；`imageSavedToPhotosAlbum:` 已在主队列更新 HUD。
+- Photo：`longpressAction` 中 action sheet 的 `ok` handler 调用 `UIImageWriteToSavedPhotosAlbum`；Info.plist 声明 `NSPhotoLibraryAddUsageDescription`（并通过 `InfoPlist.strings` 双语本地化），未声明 `NSPhotoLibraryUsageDescription`（只写不读）。
+- `rNone` 返回 `0.0`（修复选择 `None` 且正则率非 0 时误执行 L2 衰减的缺陷）；`updateWeights` 对每条边计算 `λ*reg'(w)/N`。
 - `always` 无 atomics；训练线程在 `always=false` 后于下一轮 while 退出。
 - `resetNetworkShape`/`addLayer`：`always=false` + `sleep(0.008)` + `lock/unlock`；无线程 join。
-- `LossView.draw`：元素数 1 时按 `(n-1)` 计算 x；`clearData` 只清数组。
+- `LossView.draw`：至少 2 个采样点时才绘制曲线，并对 `delta <= 0` 或非有限值做保护；`clearData` 只清数组。
+- `GuideViewController`：原版 2 张配图均支持点击打开全屏 `UIScrollView` 双指缩放查看器（1×–4×，双击切换 1×/2.5×）。
+- `ViewController` 已改用 iOS 17+ `registerForTraitChanges` 替换弃用的 `traitCollectionDidChange:`。
 - 长按：`HeatMapView.initLayer` 添加 1s recognizer（空实现）；`ViewController` 对同一 heatMap 添加 0.5s recognizer（存图）。
 - `Info.plist`：`UIApplicationSceneManifest` 指向 `SceneDelegate`；`UIMainStoryboardFile` 已移除；无 `UIRequiredDeviceCapabilities`；`CFBundleName=神经网络`；横屏 orientations（iPhone/iPad 各 2 项）；`UIRequiresFullScreen=true`；`ITSAppUsesNonExemptEncryption=false`；`NSPhotoLibraryAddUsageDescription`。
-- `NNPlayground.entitlements`：`com.apple.security.app-sandbox`、`com.apple.security.network.client`；`NNPlayground 2.entitlements` 未在 pbxproj 中引用。
-- `Reachability`：仅 `NNPlayground-Bridging-Header.h` 引入；无 Swift/ObjC 调用点。
+- `NNPlayground.entitlements`：仅保留 `com.apple.security.app-sandbox`（已移除 `com.apple.security.network.client`）；遗留的 `NNPlayground 2.entitlements`、`Reachability.h/.m` 与 `ViewControllerExtension.swift` 均已删除。
 - `Network::forEachNode`、`Network::getOutputNode`、`HeatMapView.setBackground`：无调用点。
 - `Localizable.strings` 有 `CFBundleDisplayName` 键；工程无 `InfoPlist.strings`。
 - `SpreadView.xib`：root 852×393；部分数据集按钮 frame y 到 748；安装的约束中四个数据按钮纵向排列（`top = 上一个 bottom + 10`）。
@@ -548,7 +547,7 @@ delete[] oldShape
 - `SelectDataButton`：选中 alpha 1，未选 0.4。
 - `DropDownView`：行高取按钮高度；总高超过窗口底部时截断并允许滚动。
 - 启动截图（2026-10-24）：`fps:0`，训练/测试误差 0.530/0.574，训练次数 0。
-- 历史分支 `WKWebView`（2022）含 `DropWebView.swift`/`ShowWebView.swift`；HEAD 删除这两个文件；介绍页使用 `SFSafariViewController`。
+- 历史分支 `WKWebView`（2022）含 `DropWebView.swift`/`ShowWebView.swift`；HEAD 已删除外链与 `SFSafariViewController`，介绍页改为纯原生离线 `GuideViewController.swift`。
 
 ## 9. 性能与内存
 

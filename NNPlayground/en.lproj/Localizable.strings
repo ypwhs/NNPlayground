@@ -13,3 +13,59 @@
 "set batch size" = "Batch size: %d";
 "set hidden layer" = "Hidden layer: %d";
 "set hidden layers" = "Hidden layers: %d";
+
+/* Built-in offline guide (faithful to original documentation) */
+"guide.title" = "Guide";
+"guide.done" = "Done";
+"guide.more" = "More →";
+"guide.tab.overview" = "Guide";
+"guide.tab.activation" = "Activation";
+"guide.tab.regularization" = "Regularization";
+"guide.tab.learning_rate" = "Learning Rate";
+
+"guide.overview.intro_title" = "Introduction";
+"guide.overview.intro_p1" = "This app is inspired by Google TensorFlow's Deep playground. Much of its code draws from the open-source Deep playground project.";
+"guide.overview.intro_p2" = "It aims to make neural networks and artificial intelligence easy to understand. You can watch how a neural network evolves during training, including connection strengths, the features learned by each neuron, and the final output image.";
+"guide.overview.principle_title" = "Principle";
+"guide.overview.principle_body" = "This app uses simple Backpropagation Neural Networks.";
+"guide.overview.params_title" = "Parameters";
+"guide.overview.lr_title" = "Learning Rate";
+"guide.overview.lr_body" = "Increasing the learning rate can significantly speed up training, but setting it poorly can cause oscillations that overshoot the minimum.";
+"guide.overview.act_title" = "Activation function";
+"guide.overview.act_body" = "Activation functions make a neural network's output nonlinear so it can learn nonlinear data.\nThis app includes three activation functions—ReLU, Sigmoid, and Tanh—plus Linear, which is equivalent to having no activation function.";
+"guide.overview.reg_title" = "Regularization function";
+"guide.overview.reg_body" = "Regularization (also called weight decay) shrinks weights to help prevent overfitting.\nThis app provides two regularization functions, L1 and L2, plus a None option.";
+
+"guide.act.image_title" = "Function Graph";
+"guide.act.legend_relu" = "Red: ReLU";
+"guide.act.legend_tanh" = "Blue: Tanh";
+"guide.act.legend_sigmoid" = "Green: Sigmoid";
+"guide.act.legend_linear" = "Purple: Linear";
+"guide.act.relu_title" = "ReLU (Rectified Linear Unit)";
+"guide.act.relu_body" = "This activation function is widely used in modern deep learning networks.";
+"guide.act.sigmoid_title" = "Sigmoid";
+"guide.act.sigmoid_body" = "Early neural networks widely used Sigmoid, but due to gradient saturation, errors struggle to propagate back to early layers when a network has more than three layers, making it less effective than ReLU in deep learning.";
+"guide.act.tanh_title" = "Hyperbolic tangent";
+"guide.act.tanh_body" = "Tanh is similar to Sigmoid, except its output range is −1 to 1.";
+"guide.act.linear_title" = "Linear";
+"guide.act.linear_body" = "Linear is equivalent to having no activation function: layers only perform matrix multiplication and cannot learn nonlinear data.";
+
+"guide.reg.intro_title" = "Regularization function";
+"guide.reg.intro_p1" = "Enabling regularization adds a decay term to every weight update. The code makes this clear:";
+"guide.reg.intro_p2" = "Here, regularizationRate * regulDer is the regularization rate multiplied by the derivative of the regularization function.";
+"guide.reg.l1_title" = "L1";
+"guide.reg.l1_body" = "L1 can decay weights all the way to 0, making the weight matrix sparse.";
+"guide.reg.l2_title" = "L2";
+"guide.reg.l2_body" = "L2 decays large weights more strongly than small ones, so it does not easily drive weights to 0, producing a more uniform weight matrix.";
+
+"guide.lr.title" = "Learning Rate";
+"guide.lr.body" = "Here, α is the learning rate. A larger learning rate speeds up learning, but if it is too large it may overshoot the minimum and cause oscillation.";
+"guide.lr.caption" = "For example, the loss oscillates wildly in the image above.";
+"guide.zoom_hint" = "Tap image to zoom";
+
+/* Save heatmap image to Photos */
+"save.title" = "Save to Photos";
+"save.cancel" = "Cancel";
+"save.confirm" = "Save";
+"save.generating" = "Generating image...";
+"save.success" = "Saved to Photos";

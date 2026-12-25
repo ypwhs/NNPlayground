@@ -54,21 +54,12 @@ import UIKit
         regularizationRateDropView.labelIsSelected = 0
     }
     
-    // MARK: - Introduce
-//    private lazy var introduceDropWebView: DropWebView = {
-//        let view = DropWebView()
-//        return view
-//    }()
+    // MARK: - 使用说明
     var didHide: (() -> Void)?
-    var introduce: ((_ url: URL) -> Void)?
+    var introduce: (() -> Void)?
     @IBAction func IntroduceAction(_ sender: UIButton) {
-//        if let window = self.window {
-//            introduceDropWebView.showInView(window, button: sender, url: "https://ypwhs.gitbooks.io/nnplayground/content/")
-//        }
-        //        openURL(NSURL(string: "https://ypwhs.gitbooks.io/nnplayground/content/"))
-        
         self.hide()
-        introduce?(URL(string: "https://ypwhs.gitbooks.io/nnplayground/content/")!)
+        introduce?()
     }
     // MARK: - SetData
     var setCircleData: (() -> Void)?
@@ -469,6 +460,12 @@ import UIKit
         }
         
         for subview in subviews {
+            if let button = subview as? UIButton,
+               let actions = button.actions(forTarget: self, forControlEvent: .touchUpInside),
+               actions.contains("IntroduceAction:") {
+                button.accessibilityIdentifier = "introduceButton"
+                button.accessibilityLabel = NSLocalizedString("guide.title", comment: "")
+            }
             guard let label = subview as? UILabel else { continue }
             label.layer.shadowColor = UIColor.black.cgColor
             label.layer.shadowOpacity = 0.8

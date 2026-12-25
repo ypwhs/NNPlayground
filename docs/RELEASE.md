@@ -32,9 +32,9 @@ iPad 独立应用 `神经网络`（id 1115132797，bundle `com.yangpeiwen.NNPlay
 4. Debug 与 Release 都能构建；有条件时用 Xcode Cloud 或 Distribution 证书归档。
 5. iPhone 6.9" 与 iPad 13" 横屏截图齐全，尺寸分别是 2868×1320、2752×2064；中文、英文各一套。
 6. App Preview 如提供，时长 15–30 秒，6.9" 规格 1920×886，H.264。
-7. 隐私政策 URL、支持 URL、营销 URL 可访问；隐私政策内容与实际数据处理一致。
+7. 隐私政策 URL、支持 URL 可访问；隐私政策内容与“不收集数据、纯离线运行”一致；应用内无外部网页跳转与网络请求。
 8. App 隐私问卷选择“不收集数据”；出口合规选择“不使用非豁免加密”；内容版权与开源致谢已确认。
-9. 审核备注写清使用步骤、无账号、相册权限触发点、外部链接。
+9. 审核备注写清使用步骤、无账号、无内购/广告、全应用纯本地离线运行、内置使用说明页（无外部网页跳转与网络请求）、相册权限只在长按保存时触发。
 10. 提交前在真机/模拟器完整走一遍：启动、训练、暂停、切换数据集、增删层/神经元、保存图片、中英文。
 
 ## 4. 构建与上传
@@ -106,15 +106,15 @@ xcodebuild -project NNPlayground.xcodeproj -scheme NNPlayground \
 | 宣传文本 | 见发布素材 `03_元数据` | 同左 |
 | 描述 | 见发布素材 `03_元数据` | 同左 |
 | 版本说明 | 见发布素材 `03_元数据` | 同左 |
-| 支持 URL | `https://ypw.io` | 同左 |
-| 营销 URL | `https://ypw.gitbook.io/nnplayground/` | 同左 |
-| 隐私政策 URL | `https://ypw.gitbook.io/nnplayground/privacy` | 同左 |
+| 支持 URL | `https://ypw.io/nnplayground/support/` | 同左 |
+| 营销 URL | 留空（不再依赖 GitBook） | 同左 |
+| 隐私政策 URL | `https://ypw.io/nnplayground/privacy/` | 同左 |
 | 版权 | `© 2016-2026 杨培文` | 同左 |
 
 隐私问卷：Data Not Collected；Tracking：No；第三方 SDK：无。
 出口合规：`ITSAppUsesNonExemptEncryption=false`，选择“不使用非豁免加密”。
 年龄分级：4+。
-审核备注：说明无需登录、无内购/广告、全部本地计算、相册权限只在长按保存时触发、外部链接用 SFSafariViewController 打开。
+审核备注：说明无需登录、无内购/广告、全应用纯本地离线运行（内置使用说明页，无外部网页跳转与网络请求）、相册权限只在长按保存时触发。
 
 ## 7. 2026-10-24 发布记录
 
@@ -141,3 +141,13 @@ xcodebuild -project NNPlayground.xcodeproj -scheme NNPlayground \
 - 处理：恢复 iPhone 版原始图标（`93a3bbc^` 的 `Icon-60@3x.png`），1024 主图与全部尺寸由该 180px 素材重采样；构建号改为 `2026.11.21`，版本号保持 `2026.10.24` 以复用已建版本、截图与预览；审核备注补充 4.3(a) 说明后重新提审。
 - 版本规则补充：重新上传同一版本时 `CURRENT_PROJECT_VERSION` 可单独递增，不必与 `MARKETING_VERSION` 相同。
 - 2026-11-21 12:50 重新提交成功：版本 `2026.10.24`、构建 `2026.11.21`、手动发布，reviewSubmission `121605cf-4de6-40aa-983c-0db225b1f792` 状态 `WAITING_FOR_REVIEW`。
+
+## 10. 2026-12-25 离线内置说明页与 TestFlight 提测记录
+
+- 版本：`2026.12.25`，构建号：`2026.12.25`（Debug 与 Release 同步更新）。
+- 变更摘要：
+  - 新增纯原生离线内置使用说明页（完整还原原版 4 篇图文说明与 2 张原图，支持点击原图双指缩放），移除外部网页跳转与网络权限（`com.apple.security.network.client`）。
+  - 隐私政策与支持页面切换至 `https://ypw.io/nnplayground/privacy/` 与 `https://ypw.io/nnplayground/support/`。
+  - 修复正则化切换未生效、内存泄漏、后台导图并发安全与 iPad 保存相册弹窗兼容问题，并补齐中英文存图及权限提示。
+- 归档与校验：`NNPlaygroundTests` 17/17 通过；Release 真机归档成功；`Info.plist` 内嵌 `ITSAppUsesNonExemptEncryption=false`；`otool -L` 确认零网络框架链接；签名权限不含 `com.apple.security.network.client`。
+- TestFlight 分发：通过 Cloud Managed Apple Distribution 上传至 App Store Connect；构建 `dee8518d-21e7-44e2-aa5a-fc4d3d032992` 处理状态为 `VALID`，`usesNonExemptEncryption=false`，已写入中英文测试说明并进入内部测试组 `IN_BETA_TESTING`（`autoNotifyEnabled=true`），已触发测试员邀请通知，待实机测试通过后再提交审核与合并 PR #10。
