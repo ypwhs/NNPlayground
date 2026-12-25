@@ -106,9 +106,9 @@ xcodebuild -project NNPlayground.xcodeproj -scheme NNPlayground \
 | 宣传文本 | 见发布素材 `03_元数据` | 同左 |
 | 描述 | 见发布素材 `03_元数据` | 同左 |
 | 版本说明 | 见发布素材 `03_元数据` | 同左 |
-| 支持 URL | `https://ypw.io` | 同左 |
-| 营销 URL | `https://ypw.gitbook.io/nnplayground/` | 同左 |
-| 隐私政策 URL | `https://ypw.gitbook.io/nnplayground/privacy` | 同左 |
+| 支持 URL | `https://ypw.io/nnplayground/support/` | 同左 |
+| 营销 URL | 留空（不再依赖 GitBook） | 同左 |
+| 隐私政策 URL | `https://ypw.io/nnplayground/privacy/` | 同左 |
 | 版权 | `© 2016-2026 杨培文` | 同左 |
 
 隐私问卷：Data Not Collected；Tracking：No；第三方 SDK：无。
