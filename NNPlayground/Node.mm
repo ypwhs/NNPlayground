@@ -49,12 +49,14 @@ Node::~Node(){
     for (int i = 0; i < inputLinks.size(); i++) {
         delete inputLinks[i];
     }
-    delete outputBitmap;
+    delete[] outputBitmap;
 }
 
 //获取图像
 UIImage * Node::getImage(){
-    CGContextRef nodeBitmapContext = CGBitmapContextCreate(outputBitmap, imageWidth, imageWidth, 8, 4*imageWidth, CGColorSpaceCreateDeviceRGB(), kCGBitmapByteOrder32Big | kCGImageAlphaNoneSkipLast);
+    CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
+    CGContextRef nodeBitmapContext = CGBitmapContextCreate(outputBitmap, imageWidth, imageWidth, 8, 4*imageWidth, colorSpace, kCGBitmapByteOrder32Big | kCGImageAlphaNoneSkipLast);
+    CGColorSpaceRelease(colorSpace);
     CGImageRef nodeImageRef = CGBitmapContextCreateImage(nodeBitmapContext);
     CGContextRelease(nodeBitmapContext);
     nodeImage = [UIImage imageWithCGImage:nodeImageRef];

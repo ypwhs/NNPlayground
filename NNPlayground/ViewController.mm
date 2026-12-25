@@ -62,7 +62,7 @@ bool discretize = false;
     epoch = 0;
     lastEpoch = 0;
     Network * oldNetwork = network;
-    network = new Network(networkShape, layers, activation, None);
+    network = new Network(networkShape, layers, activation, regularization);
     [self buildInputImage];
     [networkLock unlock];
     
@@ -86,7 +86,7 @@ bool discretize = false;
         double output = network->forwardProp(inputs, 2);
         loss += 0.5 * pow(output - trainy[i], 2);
     }
-    trainLoss = loss/testNum;
+    trainLoss = trainNum > 0 ? loss/trainNum : 0;
     
     delete oldNetwork;
     [networkLock unlock];
@@ -330,18 +330,26 @@ unsigned int * outputBitmap = new unsigned int[bigOutputImageWidth*bigOutputImag
 - (void)generateBigOutputImage{
     bigOutputImage = nil;
     double halfWidth = bigOutputImageWidth/2;
+    double localInputs[2] = {0, 0};
+    [networkLock lock];
     for(int y = 0; y < bigOutputImageWidth; y++){
         for(int x = 0; x < bigOutputImageWidth; x++){
-            inputs[0] = (x - halfWidth)/halfWidth;
-            inputs[1] = (y - halfWidth)/halfWidth;
-            double output = network->forwardProp(inputs, 2);
+            localInputs[0] = (x - halfWidth)/halfWidth;
+            localInputs[1] = (y - halfWidth)/halfWidth;
+            double output = network->forwardProp(localInputs, 2);
             outputBitmap[(bigOutputImageWidth-1-y)*bigOutputImageWidth + x] = getColor(-output);
         }
-        [self ui:^{
-            hud.progress = (double)y/bigOutputImageWidth;
-        }];
+        if (y % 8 == 0 || y == bigOutputImageWidth - 1) {
+            float progress = (float)(y + 1) / (float)bigOutputImageWidth;
+            [self ui:^{
+                hud.progress = progress;
+            }];
+        }
     }
-    CGContextRef bitmapContext = CGBitmapContextCreate(outputBitmap, bigOutputImageWidth, bigOutputImageWidth, 8, 4*bigOutputImageWidth, CGColorSpaceCreateDeviceRGB(), kCGBitmapByteOrder32Big | kCGImageAlphaNoneSkipLast);
+    [networkLock unlock];
+    CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
+    CGContextRef bitmapContext = CGBitmapContextCreate(outputBitmap, bigOutputImageWidth, bigOutputImageWidth, 8, 4*bigOutputImageWidth, colorSpace, kCGBitmapByteOrder32Big | kCGImageAlphaNoneSkipLast);
+    CGColorSpaceRelease(colorSpace);
     CGImageRef imageRef = CGBitmapContextCreateImage(bitmapContext);
     bigOutputImage = [UIImage imageWithCGImage:imageRef];
     CGContextRelease(bitmapContext);
@@ -655,36 +663,45 @@ CGFloat screenScale = [UIScreen mainScreen].scale;
     self.lastNodeLayoutSize = self.view.bounds.size;
     self.didFinishInitialLayout = YES;
     [self alignControlButtons];
+    __weak typeof(self) weakSelf = self;
+    [self registerForTraitChanges:@[UITraitHorizontalSizeClass.class, UITraitVerticalSizeClass.class]
+                      withHandler:^(__kindof id<UITraitEnvironment> traitEnvironment, UITraitCollection *previousCollection) {
+        typeof(self) strongSelf = weakSelf;
+        if (strongSelf && [strongSelf applyDuoTopInsetIfNeeded]) {
+            strongSelf.lastNodeLayoutSize = CGSizeZero;
+            [strongSelf.view setNeedsLayout];
+        }
+    }];
 }
 
 MBProgressHUD *hud;
 
 - (void)imageSavedToPhotosAlbum:(UIImage *)image didFinishSavingWithError:(NSError *)error contextInfo:(void *)contextInfo{
-    NSString *message = @"";
-    if (!error) {
-        message = @"成功保存到相册";
-        UIImage *image = [[UIImage imageNamed:@"Checkmark"] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
-        UIImageView *imageView = [[UIImageView alloc] initWithImage:image];
-        hud.mode = MBProgressHUDModeCustomView;
-        hud.customView = imageView;
-    }else {
-        message = [error description];
-    }
-    hud.label.text = message;
-//    printf("%s\n", [message UTF8String]);
-    [hud hideAnimated:YES afterDelay:1];
+    [self ui:^{
+        NSString *message = @"";
+        if (!error) {
+            message = NSLocalizedString(@"save.success", nil);
+            UIImage *checkmark = [[UIImage imageNamed:@"Checkmark"] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+            UIImageView *imageView = [[UIImageView alloc] initWithImage:checkmark];
+            hud.mode = MBProgressHUDModeCustomView;
+            hud.customView = imageView;
+        } else {
+            message = [error description];
+        }
+        hud.label.text = message;
+        [hud hideAnimated:YES afterDelay:1];
+    }];
 }
 
 - (void)longpressAction:(UILongPressGestureRecognizer *)longpress{
     if(longpress.state == UIGestureRecognizerStateBegan){
-        UIAlertController * alert = [UIAlertController alertControllerWithTitle:@"保存到相册" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
-        UIAlertAction * cancel = [UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:^(UIAlertAction * _Nonnull action) {
-//            printf("cancel\n");
+        UIAlertController * alert = [UIAlertController alertControllerWithTitle:NSLocalizedString(@"save.title", nil) message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+        UIAlertAction * cancel = [UIAlertAction actionWithTitle:NSLocalizedString(@"save.cancel", nil) style:UIAlertActionStyleCancel handler:^(UIAlertAction * _Nonnull action) {
         }];
-        UIAlertAction * ok = [UIAlertAction actionWithTitle:@"确定" style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
+        UIAlertAction * ok = [UIAlertAction actionWithTitle:NSLocalizedString(@"save.confirm", nil) style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
             hud = [MBProgressHUD showHUDAddedTo:self.view animated:YES];
             hud.mode = MBProgressHUDModeAnnularDeterminate;
-            hud.label.text = @"生成图像中";
+            hud.label.text = NSLocalizedString(@"save.generating", nil);
             [self xiancheng:^{
                 [self generateBigOutputImage];
                 UIImageWriteToSavedPhotosAlbum(bigOutputImage, self, @selector(imageSavedToPhotosAlbum:didFinishSavingWithError:contextInfo:), nil);
@@ -692,9 +709,12 @@ MBProgressHUD *hud;
         }];
         [alert addAction:cancel];
         [alert addAction:ok];
-        [self presentViewController:alert animated:YES completion:^(){
-//            printf("alert\n");
-        }];
+        UIPopoverPresentationController *popover = alert.popoverPresentationController;
+        if (popover != nil) {
+            popover.sourceView = self.heatMap;
+            popover.sourceRect = self.heatMap.bounds;
+        }
+        [self presentViewController:alert animated:YES completion:nil];
     }
 }
 - (IBAction)oneStep:(id)sender {
@@ -909,12 +929,27 @@ NSMutableArray<NSNumber *> *hiddenSubviewStates = nil;
     return YES;
 }
 
-- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
-    [super traitCollectionDidChange:previousTraitCollection];
-    if ([self applyDuoTopInsetIfNeeded]) {
-        self.lastNodeLayoutSize = CGSizeZero;
-        [self.view setNeedsLayout];
++ (NSDictionary<NSString *, NSNumber *> *)verifyRegularizationDeltaForRate:(double)rate {
+    int shape[2] = {1, 1};
+    double testInputs[1] = {1.0};
+    double lr = 0.1;
+    double initWeight = 2.0;
+    NSArray<NSNumber *> *modes = @[@(None), @(L1), @(L2)];
+    NSArray<NSString *> *keys = @[@"none", @"l1", @"l2"];
+    NSMutableDictionary<NSString *, NSNumber *> *deltas = [NSMutableDictionary dictionary];
+    for (NSUInteger idx = 0; idx < modes.count; idx++) {
+        RegularizationFunction mode = (RegularizationFunction)modes[idx].intValue;
+        Network *net = new Network(shape, 2, Linear, mode);
+        Link *link = (*net->network[1])[0]->inputLinks[0];
+        link->weight = initWeight;
+        link->accErrorDer = 0.0;
+        link->numAccumulatedDers = 1;
+        net->forwardProp(testInputs, 1);
+        net->updateWeights(lr, rate);
+        deltas[keys[idx]] = @(initWeight - link->weight);
+        delete net;
     }
+    return deltas;
 }
 
 #if DEBUG
