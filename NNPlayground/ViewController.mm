@@ -536,8 +536,8 @@ int maxfps = 120;
         [strongSelf restoreMainUIAfterSpread];
     };
     
-    _spreadView.introduce = ^(NSURL *url){
-        [strongSelf exOpenURL:url];
+    _spreadView.introduce = ^{
+        [strongSelf presentGuide];
     };
     
     //增加节点 layerNum:范围为[1,6]的第n隐藏层
@@ -989,6 +989,14 @@ static NSTimer *layoutReviewTimer;
         lastHeatMapLayoutFrame = self.heatMap.frame;
         [self initNodeLayer];
     }
+}
+
+- (void)presentGuide {
+    if (self.presentedViewController != nil) {
+        return;
+    }
+    UINavigationController *guide = [GuideViewController makeNavigationController];
+    [self presentViewController:guide animated:YES completion:nil];
 }
 
 - (IBAction)createSpread:(ConfigureButton *)sender {

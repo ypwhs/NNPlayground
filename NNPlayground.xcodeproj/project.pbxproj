@@ -26,6 +26,7 @@
 		A1FC705129166CFB00EA3EE7 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = A1FC705329166CFB00EA3EE7 /* Localizable.strings */; };
 		A1FC7061291679F300EA3EE7 /* SpreadView.xib in Resources */ = {isa = PBXBuildFile; fileRef = A1FC7063291679F300EA3EE7 /* SpreadView.xib */; };
 		AB0B6FDC1CFC6D9000D5BB06 /* Helper.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0B6FDB1CFC6D9000D5BB06 /* Helper.swift */; };
+		A1B2C3D42D10000200AA1101 /* GuideViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42D10000100AA1101 /* GuideViewController.swift */; };
 		AB2D2A0F1CE5DA6000E4FFA4 /* AccelerateButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2D2A0E1CE5DA6000E4FFA4 /* AccelerateButton.swift */; };
 		AB2D2A111CE7137800E4FFA4 /* SelectButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2D2A101CE7137800E4FFA4 /* SelectButton.swift */; };
 		AB5083121CDBABB200ABAC59 /* SelectDataButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB5083111CDBABB100ABAC59 /* SelectDataButton.swift */; };
@@ -39,8 +40,6 @@
 		AB6C37F61CDA4D15004AAAE9 /* DropDownCell.xib in Resources */ = {isa = PBXBuildFile; fileRef = AB6C37F41CDA4D15004AAAE9 /* DropDownCell.xib */; };
 		AB6C37F91CDA4D20004AAAE9 /* DropDownView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB6C37F71CDA4D20004AAAE9 /* DropDownView.swift */; };
 		AB6C37FA1CDA4D20004AAAE9 /* SpreadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB6C37F81CDA4D20004AAAE9 /* SpreadView.swift */; };
-		ABAC9B0F1CEF55F900B74734 /* Reachability.m in Sources */ = {isa = PBXBuildFile; fileRef = ABAC9B0E1CEF55F900B74734 /* Reachability.m */; };
-		ABAC9B121CF0AD6000B74734 /* ViewControllerExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABAC9B111CF0AD6000B74734 /* ViewControllerExtension.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -101,6 +100,7 @@
 		A1FC7064291679F800EA3EE7 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/SpreadView.strings; sourceTree = "<group>"; };
 		A1FC7065291679FA00EA3EE7 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/SpreadView.strings"; sourceTree = "<group>"; };
 		AB0B6FDB1CFC6D9000D5BB06 /* Helper.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Helper.swift; sourceTree = "<group>"; };
+		A1B2C3D42D10000100AA1101 /* GuideViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuideViewController.swift; sourceTree = "<group>"; };
 		AB2D2A0E1CE5DA6000E4FFA4 /* AccelerateButton.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = AccelerateButton.swift; path = Views/Buttons/AccelerateButton.swift; sourceTree = "<group>"; };
 		AB2D2A101CE7137800E4FFA4 /* SelectButton.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = SelectButton.swift; path = Views/Buttons/SelectButton.swift; sourceTree = "<group>"; };
 		AB5083111CDBABB100ABAC59 /* SelectDataButton.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = SelectDataButton.swift; path = Views/Buttons/SelectDataButton.swift; sourceTree = "<group>"; };
@@ -114,9 +114,6 @@
 		AB6C37F41CDA4D15004AAAE9 /* DropDownCell.xib */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.xib; name = DropDownCell.xib; path = Views/Cells/DropDownCell.xib; sourceTree = "<group>"; };
 		AB6C37F71CDA4D20004AAAE9 /* DropDownView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = DropDownView.swift; path = Views/DropDownView.swift; sourceTree = "<group>"; };
 		AB6C37F81CDA4D20004AAAE9 /* SpreadView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; name = SpreadView.swift; path = Views/SpreadView.swift; sourceTree = "<group>"; };
-		ABAC9B0D1CEF55F900B74734 /* Reachability.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Reachability.h; sourceTree = "<group>"; };
-		ABAC9B0E1CEF55F900B74734 /* Reachability.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = Reachability.m; sourceTree = "<group>"; };
-		ABAC9B111CF0AD6000B74734 /* ViewControllerExtension.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ViewControllerExtension.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -173,8 +170,6 @@
 				A19CD7741CC89DE700E8CDF9 /* Node.mm */,
 				A19CD7751CC89DE700E8CDF9 /* Network.h */,
 				A19CD7761CC89DE700E8CDF9 /* Network.mm */,
-				ABAC9B0D1CEF55F900B74734 /* Reachability.h */,
-				ABAC9B0E1CEF55F900B74734 /* Reachability.m */,
 				A19CD7771CC89DE700E8CDF9 /* Util.h */,
 				A19CD7781CC89DE700E8CDF9 /* Util.mm */,
 				A19CD7431CC89D5300E8CDF9 /* AppDelegate.h */,
@@ -192,8 +187,8 @@
 				A19CD7401CC89D5300E8CDF9 /* Supporting Files */,
 				A15F49E71CC8B14000409DA5 /* NNPlayground-Bridging-Header.h */,
 				A185E5FE1CCBD3A900CB8A4A /* Images.xcassets */,
-				ABAC9B111CF0AD6000B74734 /* ViewControllerExtension.swift */,
 				AB0B6FDB1CFC6D9000D5BB06 /* Helper.swift */,
+				A1B2C3D42D10000100AA1101 /* GuideViewController.swift */,
 			);
 			path = NNPlayground;
 			sourceTree = "<group>";
@@ -409,12 +404,11 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				ABAC9B121CF0AD6000B74734 /* ViewControllerExtension.swift in Sources */,
 				AB6C37EF1CDA4D05004AAAE9 /* ConfigureButton.swift in Sources */,
 				A14F78971CE4C6620056FF51 /* LossView.swift in Sources */,
 				A19CD7481CC89D5300E8CDF9 /* ViewController.mm in Sources */,
 				AB0B6FDC1CFC6D9000D5BB06 /* Helper.swift in Sources */,
-				ABAC9B0F1CEF55F900B74734 /* Reachability.m in Sources */,
+				A1B2C3D42D10000200AA1101 /* GuideViewController.swift in Sources */,
 				A19CD7451CC89D5300E8CDF9 /* AppDelegate.m in Sources */,
 				AB6C37F01CDA4D05004AAAE9 /* DropDownButton.swift in Sources */,
 				AB52CDE11CE0A394008EC13C /* EasySlider.swift in Sources */,

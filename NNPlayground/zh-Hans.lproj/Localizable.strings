@@ -13,3 +13,62 @@
 "set batch size" = "批处理大小: %d";
 "set hidden layer" = "隐藏层数: %d";
 "set hidden layers" = "隐藏层数: %d";
+
+/* 内置离线使用说明 */
+"guide.title" = "使用说明";
+"guide.done" = "完成";
+"guide.tab.overview" = "简介";
+"guide.tab.learning_rate" = "学习率";
+"guide.tab.activation" = "激活函数";
+"guide.tab.regularization" = "正则化";
+"guide.tab.privacy" = "离线与隐私";
+
+"guide.chart.epoch" = "训练轮次";
+"guide.chart.loss" = "误差";
+
+"guide.overview.intro_title" = "应用简介";
+"guide.overview.intro_body" = "本应用受 Google TensorFlow 的 Deep Playground 启发制作，旨在以直观、交互的方式普及神经网络与人工智能基础概念。你可以直接在设备上实时观察训练过程中连接权重强弱、各神经元学到的特征以及最终分类热力图的变化。";
+"guide.overview.principle_title" = "基本原理与结构";
+"guide.overview.principle_body" = "应用内置经典的反向传播神经网络（Backpropagation Neural Network）。输入层固定为 2 个坐标特征 (x₁, x₂)，隐藏层可在 0 至 5 层之间自由增减（每层 1 至 8 个神经元），输出层固定为 1 个神经元并采用 Tanh 激活函数，用于二分类任务的可视化拟合。";
+"guide.overview.visual_title" = "界面图例与操作指南";
+"guide.overview.color_positive" = "正值（+1，蓝色）";
+"guide.overview.color_negative" = "负值（−1，橙色）";
+"guide.overview.visual_body" = "• 颜色与连线：热力图和节点缩略图用蓝色表示正值、橙色表示负值、灰色接近零；连接线粗细代表权重绝对值大小。\n• 左侧按钮：自上而下依次为重置、运行/暂停、单步训练、10 倍加速、打开参数配置面板。\n• 右侧选项：可切换“显示测试数据”（黑框样本点）和“离散化输出”（二值边界展示）。\n• 导出图片：长按右侧输出热力图，可生成 512×512 高清图像并保存到系统相册。";
+
+"guide.lr.formula_title" = "梯度下降与学习率";
+"guide.lr.intro_body" = "α 为学习率（Learning Rate），控制每次根据梯度更新权重的步长。增大 α 可以加快收敛速度，但过大的步长容易跨过误差最低点，导致误差剧烈振荡甚至发散。";
+"guide.lr.chart_title" = "不同学习率的收敛对比";
+"guide.lr.legend_good" = "适中学习率（平稳收敛）";
+"guide.lr.legend_high" = "过大学习率（振荡抖动）";
+"guide.lr.tips_title" = "档位说明与调参建议";
+"guide.lr.tips_body" = "应用提供 11 档学习率（0.00001 至 10，默认 0.03）：\n• 偏小（0.00001–0.003）：训练非常稳定，但需要更多轮次才能收敛。\n• 适中（0.01–0.1）：适合大多数内置数据集，建议从 0.03 开始尝试。\n• 偏大（0.3–10）：如果观察到误差曲线反复剧烈抖动，请及时调小学习率并重置或继续训练。";
+
+"guide.act.intro_title" = "激活函数的作用";
+"guide.act.intro_body" = "激活函数（Activation Function）负责在神经元输出上引入非线性变化，使多层神经网络能够学习和拟合圆环、异或（XOR）、螺旋等非线性可分数据。";
+"guide.act.chart_title" = "函数曲线对比";
+"guide.act.relu_title" = "ReLU（线性整流函数）";
+"guide.act.relu_body" = "负区间输出恒为 0、正区间导数恒为 1，计算简单且能缓解梯度消失，广泛应用于各类现代深度学习网络。";
+"guide.act.tanh_title" = "Tanh（双曲正切函数）";
+"guide.act.tanh_body" = "形状与 Sigmoid 相似，但输出范围对称分布在 −1 到 1 之间，且以 0 为中心，本应用默认选用 Tanh 作为隐藏层和输出层激活函数。";
+"guide.act.sigmoid_title" = "Sigmoid（S 形函数）";
+"guide.act.sigmoid_body" = "早期神经网络常用函数，输出范围为 0 到 1。但在绝对值较大时两侧梯度趋近于 0（梯度饱和），层数较深时误差较难传递到前层。";
+"guide.act.linear_title" = "Linear（线性函数）";
+"guide.act.linear_body" = "等效于不加非线性激活，多层串联仍等价于一次线性变换，无法学习圆环或螺旋等非线性分类边界。";
+
+"guide.reg.intro_title" = "正则化与权重衰减";
+"guide.reg.intro_body" = "正则化（Regularization）也称权重衰减（Weight Decay）。开启后，每次更新权重都会额外扣除与正则率（regularizationRate）和惩罚项导数（regulDer）成正比的衰减项，用于抑制过拟合。";
+"guide.reg.chart_title" = "L1 与 L2 惩罚项对比";
+"guide.reg.l1_title" = "L1 正则化";
+"guide.reg.l1_body" = "对非零权重施加恒定幅度的衰减力，可以把贡献较小的权重一直压缩到 0，从而得到更加稀疏的权重矩阵。";
+"guide.reg.l2_title" = "L2 正则化";
+"guide.reg.l2_body" = "对大权重衰减强、对小权重衰减弱，不易把权重彻底归零，更倾向于得到平滑、分布均匀的权重矩阵。";
+"guide.reg.none_title" = "None（无正则化）";
+"guide.reg.none_body" = "不施加额外的权重衰减约束，适合在噪声较低时观察模型最原始的拟合能力；当噪声较大且网络较深时，容易出现过度贴合噪声点的过拟合现象。";
+
+"guide.privacy.offline_title" = "纯本地离线与隐私承诺";
+"guide.privacy.offline_body" = "• 完全离线运行：本应用的数据生成、模型训练、热力图绘制及全部使用说明均在设备本地完成，不连接任何自建或第三方服务器，不含任何外部网页跳转。\n• 不收集个人数据：无需注册或登录账号，无应用内购买，无广告，不接入任何第三方统计、分析或跟踪 SDK，不会收集、存储或上传任何用户数据。";
+"guide.privacy.permission_title" = "系统权限说明";
+"guide.privacy.permission_body" = "本应用仅在你主动长按右侧热力图并确认保存时，申请相册写入权限（NSPhotoLibraryAddUsageDescription），仅用于写入生成的图像，不会读取或上传相册中的已有照片。";
+"guide.privacy.credits_title" = "致谢与版本信息";
+"guide.privacy.credits_body" = "设计灵感与核心演示思路源自 Google TensorFlow Deep Playground 开源项目。感谢你的使用。";
+"guide.privacy.version_format" = "当前版本：%@（构建号 %@）";
