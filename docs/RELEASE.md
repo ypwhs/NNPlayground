@@ -141,3 +141,13 @@ xcodebuild -project NNPlayground.xcodeproj -scheme NNPlayground \
 - 处理：恢复 iPhone 版原始图标（`93a3bbc^` 的 `Icon-60@3x.png`），1024 主图与全部尺寸由该 180px 素材重采样；构建号改为 `2026.11.21`，版本号保持 `2026.10.24` 以复用已建版本、截图与预览；审核备注补充 4.3(a) 说明后重新提审。
 - 版本规则补充：重新上传同一版本时 `CURRENT_PROJECT_VERSION` 可单独递增，不必与 `MARKETING_VERSION` 相同。
 - 2026-11-21 12:50 重新提交成功：版本 `2026.10.24`、构建 `2026.11.21`、手动发布，reviewSubmission `121605cf-4de6-40aa-983c-0db225b1f792` 状态 `WAITING_FOR_REVIEW`。
+
+## 10. 2026-12-25 离线内置说明页与 TestFlight 提测记录
+
+- 版本：`2026.12.25`，构建号：`2026.12.25`（Debug 与 Release 同步更新）。
+- 变更摘要：
+  - 新增纯原生离线内置使用说明页（完整还原原版 4 篇图文说明与 2 张原图，支持点击原图双指缩放），移除外部网页跳转与网络权限（`com.apple.security.network.client`）。
+  - 隐私政策与支持页面切换至 `https://ypw.io/nnplayground/privacy/` 与 `https://ypw.io/nnplayground/support/`。
+  - 修复正则化切换未生效、内存泄漏、后台导图并发安全与 iPad 保存相册弹窗兼容问题，并补齐中英文存图及权限提示。
+- 归档与校验：`NNPlaygroundTests` 17/17 通过；Release 真机归档成功；`Info.plist` 内嵌 `ITSAppUsesNonExemptEncryption=false`；`otool -L` 确认零网络框架链接；签名权限不含 `com.apple.security.network.client`。
+- TestFlight 分发：通过 Cloud Managed Apple Distribution 上传至 App Store Connect；构建 `dee8518d-21e7-44e2-aa5a-fc4d3d032992` 处理状态为 `VALID`，`usesNonExemptEncryption=false`，已写入中英文测试说明并进入内部测试组 `IN_BETA_TESTING`（`autoNotifyEnabled=true`），已触发测试员邀请通知，待实机测试通过后再提交审核与合并 PR #10。
