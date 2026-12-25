@@ -16,6 +16,18 @@
         windowSafeAreaInsets:(UIEdgeInsets)windowSafeAreaInsets;
 @end
 
+@protocol GuideControllerTesting <NSObject>
++ (UINavigationController *)makeNavigationController;
+@property (nonatomic, readonly) NSInteger currentSectionIndex;
+@property (nonatomic, readonly) NSInteger sectionCount;
+- (void)selectSection:(NSInteger)index;
+- (NSArray<NSString *> *)renderedTextsForCurrentSection;
+@end
+
+@protocol AppOrientationPolicy <NSObject>
++ (UIInterfaceOrientationMask)supportedOrientationsForWindowScene:(UIWindowScene *)scene;
+@end
+
 @interface NNPlaygroundTests : XCTestCase
 
 @end
@@ -119,6 +131,65 @@
     XCTAssertEqual(folded.size.width, 104);
     XCTAssertEqual(rotated.size.width, 160);
     XCTAssertEqual(unfolded.size.width, 160);
+}
+
+- (void)testGuideControllerLoadsAllSectionsOffline {
+    Class<GuideControllerTesting> guideClass = (Class<GuideControllerTesting>)NSClassFromString(@"NNPlayground.GuideViewController");
+    XCTAssertNotNil(guideClass);
+    UINavigationController *nav = [guideClass makeNavigationController];
+    XCTAssertNotNil(nav);
+    UIViewController<GuideControllerTesting> *guide = (UIViewController<GuideControllerTesting> *)nav.topViewController;
+    XCTAssertNotNil(guide);
+    [guide loadViewIfNeeded];
+    XCTAssertEqual(guide.sectionCount, 5);
+
+    NSArray<NSString *> *forbidden = @[@"http://", @"https://", @"gitbooks", @"gitbook"];
+    for (NSInteger i = 0; i < guide.sectionCount; i++) {
+        [guide selectSection:i];
+        XCTAssertEqual(guide.currentSectionIndex, i);
+        NSArray<NSString *> *texts = [guide renderedTextsForCurrentSection];
+        XCTAssertGreaterThan(texts.count, 0, @"分段 %ld 应包含可展示文案", (long)i);
+        for (NSString *text in texts) {
+            NSString *lower = text.lowercaseString;
+            for (NSString *token in forbidden) {
+                XCTAssertFalse([lower containsString:token], @"分段 %ld 不应包含外部链接标记 %@", (long)i, token);
+            }
+        }
+    }
+}
+
+- (void)testGuideNavigationControllerMatchesAppOrientations {
+    Class<GuideControllerTesting> guideClass = (Class<GuideControllerTesting>)NSClassFromString(@"NNPlayground.GuideViewController");
+    Class<AppOrientationPolicy> appDelegateClass = (Class<AppOrientationPolicy>)NSClassFromString(@"AppDelegate");
+    XCTAssertNotNil(guideClass);
+    XCTAssertNotNil(appDelegateClass);
+    UINavigationController *nav = [guideClass makeNavigationController];
+    UIViewController *host = [self layoutController];
+    UIWindowScene *scene = host.view.window.windowScene;
+    XCTAssertEqual([nav supportedInterfaceOrientations],
+                   [appDelegateClass supportedOrientationsForWindowScene:scene]);
+}
+
+- (void)testGuidePresentationAndDismissalOnHost {
+    Class<GuideControllerTesting> guideClass = (Class<GuideControllerTesting>)NSClassFromString(@"NNPlayground.GuideViewController");
+    XCTAssertNotNil(guideClass);
+    UIViewController *host = [self layoutController];
+    XCTAssertNil(host.presentedViewController);
+    UINavigationController *nav = [guideClass makeNavigationController];
+
+    XCTestExpectation *presentExp = [self expectationWithDescription:@"guide presented"];
+    [host presentViewController:nav animated:NO completion:^{
+        [presentExp fulfill];
+    }];
+    [self waitForExpectations:@[presentExp] timeout:5.0];
+    XCTAssertEqual(host.presentedViewController, nav);
+
+    XCTestExpectation *dismissExp = [self expectationWithDescription:@"guide dismissed"];
+    [host dismissViewControllerAnimated:NO completion:^{
+        [dismissExp fulfill];
+    }];
+    [self waitForExpectations:@[dismissExp] timeout:5.0];
+    XCTAssertNil(host.presentedViewController);
 }
 
 - (void)setUp {

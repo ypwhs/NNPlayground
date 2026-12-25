@@ -191,4 +191,45 @@
     XCTAssertTrue(app.buttons[@"reviewRun"].isHittable);
     NSLog(@"STORE_IPAD_SAVE_CANCELLED");
 }
+
+- (void)exerciseGuideLanguage:(NSString *)language {
+    XCUIApplication *app = [self launchStoreLanguage:language];
+    [app.buttons[@"reviewConfigure"] tap];
+    XCUIElement *infoButton = app.buttons[@"introduceButton"];
+    XCTAssertTrue([infoButton waitForExistenceWithTimeout:5]);
+    [infoButton tap];
+
+    XCUIElement *segments = app.segmentedControls[@"guideSegmentedControl"];
+    XCUIElement *done = app.buttons[@"guideDone"];
+    XCTAssertTrue([segments waitForExistenceWithTimeout:5]);
+    XCTAssertTrue([done waitForExistenceWithTimeout:5]);
+    XCTAssertEqual(segments.buttons.count, 5);
+
+    NSArray<NSString *> *tabNames = @[@"overview", @"learning_rate", @"activation", @"regularization", @"privacy"];
+    XCUIElement *scrollView = app.scrollViews[@"guideScrollView"];
+    XCTAssertTrue([scrollView waitForExistenceWithTimeout:5]);
+
+    for (NSUInteger i = 0; i < tabNames.count; i++) {
+        XCUIElement *tab = [segments.buttons elementBoundByIndex:i];
+        XCTAssertTrue(tab.exists);
+        [tab tap];
+        [NSThread sleepForTimeInterval:0.5];
+        NSLog(@"GUIDE_CAPTURE_READY %@-%@", language, tabNames[i]);
+        [NSThread sleepForTimeInterval:1.0];
+        if (i == 2) {
+            [scrollView swipeUp];
+            [NSThread sleepForTimeInterval:0.3];
+            [scrollView swipeDown];
+            [NSThread sleepForTimeInterval:0.3];
+        }
+    }
+
+    [done tap];
+    XCTAssertTrue([app.buttons[@"reviewRun"] waitForExistenceWithTimeout:5]);
+    XCTAssertTrue(app.buttons[@"reviewRun"].isHittable);
+    NSLog(@"GUIDE_TEST_DONE %@", language);
+}
+
+- (void)testGuideChinese { [self exerciseGuideLanguage:@"zh-Hans"]; }
+- (void)testGuideEnglish { [self exerciseGuideLanguage:@"en"]; }
 @end
