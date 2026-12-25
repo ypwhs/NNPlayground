@@ -3,7 +3,7 @@
 本文记录代码路径、数据流和实现事实。修改约束见 [AGENTS.md](../AGENTS.md)。
 
 - 工程：target `NNPlayground`，scheme `NNPlayground`，bundle id `com.yangpeiwen.NNPlayground2`，Swift 5，C++ `gnu++0x`，最低 iOS 17.0，iPhone/iPad 横屏。
-- 依赖：无 SPM/CocoaPods；`MBProgressHUD`、`Reachability` 为源码内置。
+- 依赖：无 SPM/CocoaPods；仅源码内置 `MBProgressHUD`（已移除 `Reachability` 与 `SafariServices` 外链）。
 - 术语：`layers` 为总层数（含输入/输出），hidden = `layers - 2`；`networkShape` 为每层结点数（0-based）；epoch 为遍历训练集次数 × `trainBatch`；小图为结点 100×100 缩略图，大图为 512×512 导出图。
 
 ## 1. 源码结构
@@ -31,10 +31,9 @@ NNPlayground/
 ├── Assets.xcassets                图标 + 4 张数据集缩略图
 ├── Images.xcassets                Checkmark
 ├── MBProgressHUD.h/.m             导出图 HUD
-├── Reachability.h/.m              仅桥接头引用
-├── NNPlayground-Bridging-Header.h 只 import Reachability.h
-├── NNPlayground.entitlements      工程引用
-└── NNPlayground 2.entitlements    工程未引用
+├── GuideViewController.swift      纯原生离线内置使用说明页（含 3 张矢量示意图）
+├── NNPlayground-Bridging-Header.h 仅 import AppDelegate.h
+└── NNPlayground.entitlements      工程引用（仅保留 app-sandbox，已移除 network.client）
 ```
 
 ## 2. 生命周期与线程
@@ -433,7 +432,7 @@ nodeW  = min(50, height - 5*screenScale)
 | SpreadView 闭包 | VC 行为 |
 |---|---|
 | `regenerate` | `resetNetworkShape()`：shape `{2,4,1}`、layers 3、reset |
-| `introduce(url)` | `exOpenURL` → `SFSafariViewController` |
+| `introduce` | `presentGuide` → 弹出纯原生离线 `GuideViewController`（导航容器 `GuideNavigationController`） |
 | `addNode(layer,delta)` | `networkShape[layer] += delta`，clamp 1..8，reset，返回新值 |
 | `setRatio(n)` | `ratio=(n+1)/10`，变化时 `updateDataset` |
 | `setNoise(n)` | `noise=n/20`，变化时 `updateDataset` |
@@ -483,7 +482,7 @@ delete[] oldShape
   4. 三个滑条 `setValue` 并调用对应 action（ratio 0.5、noise 0、batch 10）
   5. `layers=2`，隐藏索引 1..5 的按钮，`addLayerAction(addLayerButton)`（加回第 3 层 + reset）
   6. 四个下拉调用 `showSelectedLabel`（学习率、激活、正则、正则率）；激活/正则的 VC 闭包各 reset 一次
-- 介绍按钮先 `hide()` 再调用 `introduce`，URL 为 `https://ypwhs.gitbooks.io/nnplayground/content/`。
+- 介绍按钮先 `hide()` 再调用 `introduce()`，弹出纯原生离线说明页 `GuideViewController`（包含简介、学习率、激活函数、正则化、离线与隐私 5 个分段及 3 张 CoreGraphics 矢量图，零外部链接）。
 
 ### 7.4 自绘控件
 
@@ -537,8 +536,7 @@ delete[] oldShape
 - `LossView.draw`：元素数 1 时按 `(n-1)` 计算 x；`clearData` 只清数组。
 - 长按：`HeatMapView.initLayer` 添加 1s recognizer（空实现）；`ViewController` 对同一 heatMap 添加 0.5s recognizer（存图）。
 - `Info.plist`：`UIApplicationSceneManifest` 指向 `SceneDelegate`；`UIMainStoryboardFile` 已移除；无 `UIRequiredDeviceCapabilities`；`CFBundleName=神经网络`；横屏 orientations（iPhone/iPad 各 2 项）；`UIRequiresFullScreen=true`；`ITSAppUsesNonExemptEncryption=false`；`NSPhotoLibraryAddUsageDescription`。
-- `NNPlayground.entitlements`：`com.apple.security.app-sandbox`、`com.apple.security.network.client`；`NNPlayground 2.entitlements` 未在 pbxproj 中引用。
-- `Reachability`：仅 `NNPlayground-Bridging-Header.h` 引入；无 Swift/ObjC 调用点。
+- `NNPlayground.entitlements`：仅保留 `com.apple.security.app-sandbox`（已移除 `com.apple.security.network.client`）；遗留的 `NNPlayground 2.entitlements`、`Reachability.h/.m` 与 `ViewControllerExtension.swift` 均已删除。
 - `Network::forEachNode`、`Network::getOutputNode`、`HeatMapView.setBackground`：无调用点。
 - `Localizable.strings` 有 `CFBundleDisplayName` 键；工程无 `InfoPlist.strings`。
 - `SpreadView.xib`：root 852×393；部分数据集按钮 frame y 到 748；安装的约束中四个数据按钮纵向排列（`top = 上一个 bottom + 10`）。
@@ -548,7 +546,7 @@ delete[] oldShape
 - `SelectDataButton`：选中 alpha 1，未选 0.4。
 - `DropDownView`：行高取按钮高度；总高超过窗口底部时截断并允许滚动。
 - 启动截图（2026-10-24）：`fps:0`，训练/测试误差 0.530/0.574，训练次数 0。
-- 历史分支 `WKWebView`（2022）含 `DropWebView.swift`/`ShowWebView.swift`；HEAD 删除这两个文件；介绍页使用 `SFSafariViewController`。
+- 历史分支 `WKWebView`（2022）含 `DropWebView.swift`/`ShowWebView.swift`；HEAD 已删除外链与 `SFSafariViewController`，介绍页改为纯原生离线 `GuideViewController.swift`。
 
 ## 9. 性能与内存
 
