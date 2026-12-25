@@ -177,17 +177,28 @@
                                  coordinateWithOffset:CGVectorMake(0, offsetY)];
     NSLog(@"STORE_IPAD_SAVE_BEGIN testData=%@ offsetY=%.2f", NSStringFromCGRect(frame), offsetY);
     [heatCenter pressForDuration:1.0];
-    XCUIElement *cancel = app.buttons[@"取消"];
-    BOOL appeared = [cancel waitForExistenceWithTimeout:8];
-    NSLog(@"STORE_IPAD_SAVE_RESULT cancel=%d appState=%lu", appeared, (unsigned long)app.state);
-    XCTAssertTrue(appeared, @"长按热图应显示保存菜单取消按钮；若应用已退出，检查原始崩溃日志");
+    XCUIElement *sheet = app.sheets[@"保存到相册"];
+    XCUIElement *confirm = app.buttons[@"确定"];
+    BOOL appeared = [sheet waitForExistenceWithTimeout:8] && [confirm waitForExistenceWithTimeout:3];
+    NSLog(@"STORE_IPAD_SAVE_RESULT sheet=%d confirm=%d appState=%lu", sheet.exists, confirm.exists, (unsigned long)app.state);
+    XCTAssertTrue(appeared, @"长按热图应弹出「保存到相册」菜单与「确定」按钮；若应用已退出，检查原始崩溃日志");
     XCTAssertEqual(app.state, XCUIApplicationStateRunningForeground);
-    XCTAttachment *sheet = [XCTAttachment attachmentWithScreenshot:XCUIScreen.mainScreen.screenshot];
-    sheet.name = @"iPad-save-sheet";
-    sheet.lifetime = XCTAttachmentLifetimeKeepAlways;
-    [self addAttachment:sheet];
+    XCTAttachment *sheetAttachment = [XCTAttachment attachmentWithScreenshot:XCUIScreen.mainScreen.screenshot];
+    sheetAttachment.name = @"iPad-save-sheet";
+    sheetAttachment.lifetime = XCTAttachmentLifetimeKeepAlways;
+    [self addAttachment:sheetAttachment];
     NSLog(@"STORE_IPAD_SAVE_HIERARCHY %@", app.debugDescription);
-    [cancel tap];
+
+    XCUIElement *cancel = app.buttons[@"取消"];
+    if (cancel.exists) {
+        [cancel tap];
+    } else {
+        // iPadOS Popover 样式 ActionSheet 默认隐藏取消按钮，点击外部遮罩关闭。
+        XCUIElement *dismissRegion = app.otherElements[@"PopoverDismissRegion"];
+        XCTAssertTrue([dismissRegion waitForExistenceWithTimeout:3]);
+        [[dismissRegion coordinateWithNormalizedOffset:CGVectorMake(0.1, 0.5)] tap];
+    }
+    XCTAssertTrue([sheet waitForNonExistenceWithTimeout:5]);
     XCTAssertTrue(app.buttons[@"reviewRun"].isHittable);
     NSLog(@"STORE_IPAD_SAVE_CANCELLED");
 }
@@ -220,6 +231,18 @@
     [NSThread sleepForTimeInterval:0.5];
     NSLog(@"GUIDE_CAPTURE_READY %@-activation", language);
     [NSThread sleepForTimeInterval:1.0];
+
+    // 验证点击原图可打开全屏双指缩放查看器并正常关闭
+    XCUIElement *actImage = app.images[@"guideActivationImage"];
+    XCTAssertTrue([actImage waitForExistenceWithTimeout:5]);
+    [actImage tap];
+    XCUIElement *zoomDone = app.buttons[@"guideZoomDone"];
+    XCTAssertTrue([zoomDone waitForExistenceWithTimeout:5]);
+    [NSThread sleepForTimeInterval:0.5];
+    NSLog(@"GUIDE_CAPTURE_READY %@-zoom", language);
+    [NSThread sleepForTimeInterval:0.8];
+    [zoomDone tap];
+    XCTAssertTrue([segments waitForExistenceWithTimeout:5]);
 
     XCUIElement *regTab = [segments.buttons elementBoundByIndex:2];
     XCTAssertTrue(regTab.exists);

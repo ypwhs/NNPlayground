@@ -518,22 +518,23 @@ delete[] oldShape
   - `LaunchScreen.strings`：启动图文字
 - Base storyboard/xib 为中文；en.lproj 为英文。
 - 图片：`Assets.xcassets` 有 AppIcon 与 `CircleData`/`GaussianData`/`ExclusiveOrData`/`SpiralData`（200×200）；`Images.xcassets` 有 Checkmark。
-- 存图/相册提示为 `ViewController.mm` 中的中文字符串，未走 `NSLocalizedString`。
-- 工程没有 `InfoPlist.strings`。
+- 存图/相册提示均已通过 `Localizable.strings` 的 `save.*` 键走 `NSLocalizedString` 中英文本地化。
+- 工程已新增 `InfoPlist.strings`（`en` / `zh-Hans`），本地化 `CFBundleDisplayName` 与 `NSPhotoLibraryAddUsageDescription`。
 
 ## 8. 代码事实
 
-- `resetNetwork` 初始 `trainLoss = loss / testNum`。
-- `Node::~Node`：`delete outputBitmap`；分配处为 `new unsigned int[...]`。
-- `Node::getImage`：每次 `CGColorSpaceCreateDeviceRGB()`，无 `CGColorSpaceRelease`。
+- `resetNetwork` 传入全局 `regularization`（修复切换 L1/L2 后重建网络仍强制使用 `None` 的缺陷），并将初始 `trainLoss` 修正为 `trainNum > 0 ? loss / trainNum : 0`。
+- `Node::~Node` 已改为 `delete[] outputBitmap`；`Node::getImage` 与 `generateBigOutputImage` 均已显式 `CGColorSpaceRelease`。
 - `getHeatData`：UI block 在 `unlock` 后执行；block 读取全局 `network`/位图；后台下一帧 `getHeatData` 写同一 `outputBitmap`。
-- `generateBigOutputImage`：在 utility 队列读 `network`/`inputs`，不持 `networkLock`；`resetNetwork` 在主线程 `delete oldNetwork`。
-- `longpressAction`：`UIAlertControllerStyleActionSheet`，未设置 `popoverPresentationController.sourceView`/`sourceRect`。
-- Photo：`longpressAction` 中 action sheet 的 `ok` handler 调用 `UIImageWriteToSavedPhotosAlbum`；Info.plist 声明 `NSPhotoLibraryAddUsageDescription`，未声明 `NSPhotoLibraryUsageDescription`（只写不读）。
-- `rNone` 返回 `w`；`updateWeights` 对每条边计算 `λ*reg'(w)/N`。
+- `generateBigOutputImage`：已使用局部 `localInputs[2]` 并在前向遍历期间持有 `networkLock`，避免与训练线程及重置流程冲突。
+- `longpressAction`：`UIAlertControllerStyleActionSheet` 已在 iPad 端设置 `popoverPresentationController.sourceView`/`sourceRect` 锚定到 `_heatMap`；`imageSavedToPhotosAlbum:` 已在主队列更新 HUD。
+- Photo：`longpressAction` 中 action sheet 的 `ok` handler 调用 `UIImageWriteToSavedPhotosAlbum`；Info.plist 声明 `NSPhotoLibraryAddUsageDescription`（并通过 `InfoPlist.strings` 双语本地化），未声明 `NSPhotoLibraryUsageDescription`（只写不读）。
+- `rNone` 返回 `0.0`（修复选择 `None` 且正则率非 0 时误执行 L2 衰减的缺陷）；`updateWeights` 对每条边计算 `λ*reg'(w)/N`。
 - `always` 无 atomics；训练线程在 `always=false` 后于下一轮 while 退出。
 - `resetNetworkShape`/`addLayer`：`always=false` + `sleep(0.008)` + `lock/unlock`；无线程 join。
-- `LossView.draw`：元素数 1 时按 `(n-1)` 计算 x；`clearData` 只清数组。
+- `LossView.draw`：至少 2 个采样点时才绘制曲线，并对 `delta <= 0` 或非有限值做保护；`clearData` 只清数组。
+- `GuideViewController`：原版 2 张配图均支持点击打开全屏 `UIScrollView` 双指缩放查看器（1×–4×，双击切换 1×/2.5×）。
+- `ViewController` 已改用 iOS 17+ `registerForTraitChanges` 替换弃用的 `traitCollectionDidChange:`。
 - 长按：`HeatMapView.initLayer` 添加 1s recognizer（空实现）；`ViewController` 对同一 heatMap 添加 0.5s recognizer（存图）。
 - `Info.plist`：`UIApplicationSceneManifest` 指向 `SceneDelegate`；`UIMainStoryboardFile` 已移除；无 `UIRequiredDeviceCapabilities`；`CFBundleName=神经网络`；横屏 orientations（iPhone/iPad 各 2 项）；`UIRequiresFullScreen=true`；`ITSAppUsesNonExemptEncryption=false`；`NSPhotoLibraryAddUsageDescription`。
 - `NNPlayground.entitlements`：仅保留 `com.apple.security.app-sandbox`（已移除 `com.apple.security.network.client`）；遗留的 `NNPlayground 2.entitlements`、`Reachability.h/.m` 与 `ViewControllerExtension.swift` 均已删除。

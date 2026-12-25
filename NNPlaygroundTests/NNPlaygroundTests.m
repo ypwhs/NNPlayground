@@ -29,6 +29,15 @@
 + (UIInterfaceOrientationMask)supportedOrientationsForWindowScene:(UIWindowScene *)scene;
 @end
 
+@protocol RegularizationVerification <NSObject>
++ (NSDictionary<NSString *, NSNumber *> *)verifyRegularizationDeltaForRate:(double)rate;
+@end
+
+@protocol LossViewTesting <NSObject>
+@property (nonatomic, copy) NSArray<NSNumber *> *train;
+@property (nonatomic, copy) NSArray<NSNumber *> *test;
+@end
+
 @interface NNPlaygroundTests : XCTestCase
 
 @end
@@ -218,6 +227,45 @@
     }];
     [self waitForExpectations:@[dismissExp] timeout:5.0];
     XCTAssertNil(host.presentedViewController);
+}
+
+- (void)testRegularizationModesUpdateWeightsCorrectly {
+    Class<RegularizationVerification> vcClass = (Class<RegularizationVerification>)NSClassFromString(@"ViewController");
+    XCTAssertNotNil(vcClass);
+    NSDictionary<NSString *, NSNumber *> *deltas = [vcClass verifyRegularizationDeltaForRate:1.0];
+    XCTAssertEqualWithAccuracy(deltas[@"none"].doubleValue, 0.0, 1e-9);
+    XCTAssertEqualWithAccuracy(deltas[@"l1"].doubleValue, 0.1, 1e-9);
+    XCTAssertEqualWithAccuracy(deltas[@"l2"].doubleValue, 0.2, 1e-9);
+}
+
+- (void)testLossViewSinglePointDoesNotCrash {
+    Class lossClass = NSClassFromString(@"NNPlayground.LossView");
+    XCTAssertNotNil(lossClass);
+    UIView<LossViewTesting> *view = [[lossClass alloc] initWithFrame:CGRectMake(0, 0, 160, 80)];
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:view.bounds.size];
+
+    NSArray<NSArray<NSNumber *> *> *cases = @[@[], @[@0.5], @[@0.5, @0.5]];
+    for (NSArray<NSNumber *> *sample in cases) {
+        view.train = sample;
+        view.test = sample;
+        UIImage *rendered = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+            [view drawRect:view.bounds];
+        }];
+        XCTAssertNotNil(rendered);
+    }
+}
+
+- (void)testSavePhotoLocalizationKeysExist {
+    NSBundle *bundle = [NSBundle mainBundle];
+    NSArray<NSString *> *keys = @[@"save.title", @"save.cancel", @"save.confirm", @"save.generating", @"save.success"];
+    for (NSString *key in keys) {
+        NSString *value = [bundle localizedStringForKey:key value:@"__MISSING__" table:@"Localizable"];
+        XCTAssertNotEqualObjects(value, @"__MISSING__", @"缺少本地化键 %@", key);
+        XCTAssertGreaterThan(value.length, 0);
+    }
+    NSString *usage = [bundle localizedStringForKey:@"NSPhotoLibraryAddUsageDescription" value:@"__MISSING__" table:@"InfoPlist"];
+    XCTAssertNotEqualObjects(usage, @"__MISSING__");
+    XCTAssertGreaterThan(usage.length, 0);
 }
 
 - (void)setUp {
