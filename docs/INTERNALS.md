@@ -32,6 +32,7 @@ NNPlayground/
 ├── Images.xcassets                Checkmark
 ├── MBProgressHUD.h/.m             导出图 HUD
 ├── GuideViewController.swift      纯原生离线内置使用说明页（4 分页，嵌入两张原版配图）
+├── CustomDatasetViewController.swift 手绘数据分布画板、坐标转换、缩略图渲染与本地持久化
 ├── NNPlayground-Bridging-Header.h 仅 import AppDelegate.h
 └── NNPlayground.entitlements      工程引用（仅保留 app-sandbox，已移除 network.client）
 ```
@@ -333,6 +334,11 @@ for i in 0..<500:
 `normalRandom(mean,variance)` 用拒绝采样生成单位圆内两点，再 `sqrt(-2 ln(s)/s)*v1`，返回 `mean + variance*result`。
 
 `ratioOfTrainingData` 由滑条产生 0.1–0.9，`trainNum` 为 50 的倍数，`testNum=500-trainNum`。Gaussian 坐标可超出 [-1,1]；`HeatMapView` 绘制时跳过越界点，训练/测试数组不筛。
+
+- 数据集 `enum Dataset { Circle, Xor, TwoGaussian, Spiral, Custom }`；内置数据集固定 `DATA_NUM = 500`，缓冲区容量 `MAX_DATA_NUM = 1000`；手绘样本保存在文件级 `customRawX1/customRawX2/customRawY`，最多 `600` 点并持久化至 `UserDefaults`（键 `NNPlayground.CustomDatasetPoints.v1`）。
+- 手绘数据（`Custom`）在 `updateDataset` 内持锁复制并可选叠加抖动（与螺旋数据集同量级），按正负类别分层洗牌并切分训练集/测试集（单类点数 ≥ 2 时确保训练与测试均至少 1 点）。
+- `onestep` 与 `resetNetwork` 已补齐 `testNum == 0` / `trainNum == 0` 除零保护；`onestep` 中按 `effectiveBatch = min(batch, trainNum)` 并在每轮结束冲刷剩余累计梯度，解决小样本（少于 batch）下权重永不更新的问题。
+- 手绘入口与面板：主界面热图左上角新增快捷手绘按钮（`HeatMapView.drawButton`，自定义激活时蓝边高亮），设置面板 `SpreadView` 左侧单列新增第 5 个手绘数据集缩略图按钮并根据可用高度动态缩放 5 个按钮尺寸与间距。
 
 ## 6. 渲染
 
