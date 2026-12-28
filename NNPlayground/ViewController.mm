@@ -18,6 +18,8 @@ static CGRect lastHeatMapLayoutFrame = CGRectZero;
 @property (nonatomic) CGSize lastNodeLayoutSize;
 @property (nonatomic) BOOL didFinishInitialLayout;
 @property (nonatomic, strong) UIStackView *controlStack;
+@property (nonatomic, strong) UIButton *drawDatasetButton;
+@property (nonatomic) BOOL isCustomDatasetActive;
 @property (nonatomic) BOOL pendingCustomEditorPresentation;
 @end
 
@@ -332,7 +334,8 @@ static void shuffleSamples(double *x1, double *x2, double *y, int count) {
     }
     [networkLock unlock];
     
-    _heatMap.isCustomDatasetActive = (dataset == Custom);
+    self.isCustomDatasetActive = (dataset == Custom);
+    [self updateDrawDatasetButtonStyle];
     [self reset];
 }
 
@@ -762,11 +765,6 @@ CGFloat screenScale = [UIScreen mainScreen].scale;
     [self updateDataset];
     [self initSpreadView];
     
-    __weak typeof(self) weakDrawSelf = self;
-    _heatMap.onTapDraw = ^{
-        [weakDrawSelf presentCustomDatasetEditor];
-    };
-    
     // 按钮尺寸统一由 alignControlButtons 设置，避免旧宽度与按钮栈约束冲突。
     [self.view layoutIfNeeded];
     
@@ -778,6 +776,7 @@ CGFloat screenScale = [UIScreen mainScreen].scale;
     self.lastNodeLayoutSize = self.view.bounds.size;
     self.didFinishInitialLayout = YES;
     [self alignControlButtons];
+    [self setupDrawDatasetButton];
     __weak typeof(self) weakSelf = self;
     [self registerForTraitChanges:@[UITraitHorizontalSizeClass.class, UITraitVerticalSizeClass.class]
                       withHandler:^(__kindof id<UITraitEnvironment> traitEnvironment, UITraitCollection *previousCollection) {
@@ -903,7 +902,6 @@ NSMutableArray<NSNumber *> *hiddenSubviewStates = nil;
             subview.hidden = YES;
         }
     }
-    _heatMap.drawButton.hidden = YES;
 }
 
 - (void)restoreMainUIAfterSpread {
@@ -913,11 +911,94 @@ NSMutableArray<NSNumber *> *hiddenSubviewStates = nil;
         subviews[i].hidden = [hiddenSubviewStates[i] boolValue];
     }
     hiddenSubviewStates = nil;
-    _heatMap.drawButton.hidden = NO;
     [self initNodeLayer];
     if (self.pendingCustomEditorPresentation) {
         self.pendingCustomEditorPresentation = NO;
         [self presentCustomDatasetEditor];
+    }
+}
+
+- (void)setupDrawDatasetButton {
+    if (self.drawDatasetButton) return;
+    UIButton *showTestBtn = nil;
+    UIButton *discretizeBtn = nil;
+    for (UIView *subview in self.view.subviews) {
+        if (![subview isKindOfClass:[UIButton class]]) continue;
+        UIButton *button = (UIButton *)subview;
+        NSArray<NSString *> *actions = [button actionsForTarget:self forControlEvent:UIControlEventTouchUpInside];
+        if ([actions containsObject:@"showTestData:"]) {
+            showTestBtn = button;
+        } else if ([actions containsObject:@"changeDiscretize:"]) {
+            discretizeBtn = button;
+        }
+    }
+    if (!showTestBtn || !discretizeBtn) return;
+
+    // 仅解除 showTestBtn.trailing 与 heatMap 的绑定，保留两个复选框之间的等右/等左约束
+    NSMutableArray<NSLayoutConstraint *> *obsolete = [NSMutableArray array];
+    for (NSLayoutConstraint *constraint in self.view.constraints) {
+        BOOL matchesForward = (constraint.firstItem == showTestBtn && constraint.firstAttribute == NSLayoutAttributeTrailing && constraint.secondItem == self.heatMap);
+        BOOL matchesReverse = (constraint.secondItem == showTestBtn && constraint.secondAttribute == NSLayoutAttributeTrailing && constraint.firstItem == self.heatMap);
+        if (matchesForward || matchesReverse) {
+            [obsolete addObject:constraint];
+        }
+    }
+    [NSLayoutConstraint deactivateConstraints:obsolete];
+
+    // 保障英文 "Show Test Data" 与粗体字号在 120pt 宽度内完整显示不裁切
+    for (UIButton *checkbox in @[showTestBtn, discretizeBtn]) {
+        checkbox.titleLabel.adjustsFontSizeToFitWidth = YES;
+        checkbox.titleLabel.minimumScaleFactor = 0.82;
+        checkbox.titleLabel.lineBreakMode = NSLineBreakByClipping;
+    }
+
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:15 weight:UIImageSymbolWeightSemibold];
+    UIImage *icon = [UIImage systemImageNamed:@"hand.draw" withConfiguration:config];
+    if (!icon) {
+        icon = [UIImage systemImageNamed:@"scribble.variable" withConfiguration:config];
+    }
+    [button setImage:icon forState:UIControlStateNormal];
+    button.layer.cornerRadius = 18;
+    button.layer.shadowColor = [UIColor blackColor].CGColor;
+    button.layer.shadowOpacity = 0.14;
+    button.layer.shadowRadius = 2.5;
+    button.layer.shadowOffset = CGSizeMake(0, 1);
+    button.accessibilityIdentifier = @"drawDatasetButton";
+    button.accessibilityLabel = NSLocalizedString(@"draw.entry_label", nil);
+    button.translatesAutoresizingMaskIntoConstraints = NO;
+    [button addTarget:self action:@selector(presentCustomDatasetEditor) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:button];
+    self.drawDatasetButton = button;
+
+    UILayoutGuide *checkboxBand = [[UILayoutGuide alloc] init];
+    [self.view addLayoutGuide:checkboxBand];
+    [NSLayoutConstraint activateConstraints:@[
+        [checkboxBand.topAnchor constraintEqualToAnchor:showTestBtn.topAnchor],
+        [checkboxBand.bottomAnchor constraintEqualToAnchor:discretizeBtn.bottomAnchor],
+        [button.widthAnchor constraintEqualToConstant:36],
+        [button.heightAnchor constraintEqualToConstant:36],
+        [button.trailingAnchor constraintEqualToAnchor:self.heatMap.trailingAnchor],
+        [button.centerYAnchor constraintEqualToAnchor:checkboxBand.centerYAnchor],
+        [showTestBtn.trailingAnchor constraintEqualToAnchor:button.leadingAnchor constant:-4],
+    ]];
+    [self updateDrawDatasetButtonStyle];
+}
+
+- (void)updateDrawDatasetButtonStyle {
+    if (!self.drawDatasetButton) return;
+    UIColor *activeBlue = [UIColor colorWithRed:8/256.0 green:119/256.0 blue:189/256.0 alpha:1.0];
+    UIColor *accentDark = [UIColor colorWithRed:24/255.0 green:61/255.0 blue:78/255.0 alpha:1.0];
+    if (self.isCustomDatasetActive) {
+        self.drawDatasetButton.backgroundColor = [activeBlue colorWithAlphaComponent:0.10];
+        self.drawDatasetButton.tintColor = activeBlue;
+        self.drawDatasetButton.layer.borderColor = activeBlue.CGColor;
+        self.drawDatasetButton.layer.borderWidth = 1.6;
+    } else {
+        self.drawDatasetButton.backgroundColor = [UIColor whiteColor];
+        self.drawDatasetButton.tintColor = accentDark;
+        self.drawDatasetButton.layer.borderColor = [[UIColor blackColor] colorWithAlphaComponent:0.22].CGColor;
+        self.drawDatasetButton.layer.borderWidth = 1.2;
     }
 }
 
