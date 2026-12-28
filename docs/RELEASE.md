@@ -161,4 +161,11 @@ xcodebuild -project NNPlayground.xcodeproj -scheme NNPlayground \
   - `ViewController.mm` 支持 `Custom` 数据集、按类别分层洗牌切分训练/测试集、可选抖动噪声与小样本（少于 batch）梯度冲刷修复及除零保护。
   - 补齐中英文 `draw.*` 本地化文案，新增 6 项单元测试与多机型界面测试。
 - 归档与校验：`NNPlaygroundTests` 23/23 通过；`iPhone 18 Pro Max`（`testCustomDrawnDatasetChinese`、`testLeft`、`testGuideChinese`）、`iPhone 17e`（`testCustomDrawnDatasetChinese`）、`iPad Pro 13-inch (M5)`（`testCustomDrawnDatasetChinese`、`testStoreIPadSaveSheetCancel`）全部通过；Release 真机归档成功；`Info.plist` 内嵌 `ITSAppUsesNonExemptEncryption=false`；`otool -L` 确认零网络框架链接；签名权限不含 `com.apple.security.network.client`。
-- TestFlight 上传状态：通过 Cloud Managed Apple Distribution 上传至 App Store Connect 成功（`EXPORT SUCCEEDED`）；`buildUpload` `5ce6b653-b260-47e0-8da2-d9bb71bf457b` 全部 3 个资产文件上传状态为 `COMPLETE`（零错误、零警告），目前在 App Store Connect 后台处理队列中（`PROCESSING`）；内部测试组 `App Store Connect Users` 已开启 `hasAccessToAllBuilds=true`，待苹果处理变为 `VALID` 后将自动进入内部测试。
+- TestFlight 上传状态：通过 Cloud Managed Apple Distribution 上传至 App Store Connect 成功（`EXPORT SUCCEEDED`）；`buildUpload` `5ce6b653-b260-47e0-8da2-d9bb71bf457b` 已处理完成（`COMPLETE` / `VALID`）。
+
+### 11.1 构建 `2026.12.2801`（手绘入口位置优化）
+
+- 版本：`2026.12.28`，构建号：`2026.12.2801`（Debug 与 Release 同步更新）。
+- 变更摘要：移除热图左上角悬浮手绘按钮，避免遮挡热图与样本点；将 `36×36` 圆形手绘入口按钮移至热图下方「显示测试数据 / 离散化输出」复选框右侧并与热图右齐，为中英文复选框文案添加最小 `0.82` 缩放保护。
+- 归档与校验：`NNPlaygroundTests` 23/23 通过；`iPhone 18 Pro Max`（手绘、`testLeft`、`testStoreEnglish`）、`iPhone 17e`（手绘）、`iPad Pro 13-inch (M5)`（手绘、`testStoreIPadSaveSheetCancel`）全通过；Release 真机归档成功；`ITSAppUsesNonExemptEncryption=false`；`otool -L` 确认零网络框架链接；entitlements 不含 `com.apple.security.network.client`。
+- TestFlight 上传状态：通过 Cloud Managed Apple Distribution 上传至 App Store Connect 成功（`EXPORT SUCCEEDED`）；`buildUpload` `212f05c9-388a-4c2f-bf2b-cf21eb06abcc` 当前在苹果后台处理队列中（`PROCESSING`，零错误、零警告）；内部测试组 `App Store Connect Users` 已开启 `hasAccessToAllBuilds=true`，处理变为 `VALID` 后将自动进入内部测试。
