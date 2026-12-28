@@ -38,6 +38,35 @@
 @property (nonatomic, copy) NSArray<NSNumber *> *test;
 @end
 
+@protocol CustomDatasetHelperTesting <NSObject>
++ (CGPoint)normalizedPointFrom:(CGPoint)location in:(CGRect)bounds;
++ (CGPoint)viewPointFromX1:(double)x1 x2:(double)x2 in:(CGRect)bounds;
++ (UIImage *)renderThumbnailWithX1:(NSArray<NSNumber *> *)x1
+                                x2:(NSArray<NSNumber *> *)x2
+                                 y:(NSArray<NSNumber *> *)y
+                              size:(CGFloat)size;
+@end
+
+@protocol CustomDatasetEditorTesting <NSObject>
++ (UINavigationController *)makeNavigationControllerWithInitialX1:(NSArray<NSNumber *> *)initialX1
+                                                        initialX2:(NSArray<NSNumber *> *)initialX2
+                                                         initialY:(NSArray<NSNumber *> *)initialY
+                                                          onApply:(void (^)(NSArray<NSNumber *> *, NSArray<NSNumber *> *, NSArray<NSNumber *> *, BOOL))onApply;
+@property (nonatomic, readonly) NSInteger currentPointCount;
+- (void)testAddPointWithX1:(double)x1 x2:(double)x2 y:(double)y;
+- (NSInteger)testEraseNearWithX1:(double)x1 x2:(double)x2 radius:(double)radius;
+- (void)testUndo;
+- (void)testClear;
+- (void)testTriggerApplyWithAutoTrain:(BOOL)autoTrain;
+@end
+
+@protocol CustomDatasetLearningVerification <NSObject>
++ (NSDictionary<NSString *, NSNumber *> *)verifyCustomDatasetLearningForX1:(NSArray<NSNumber *> *)x1
+                                                                        x2:(NSArray<NSNumber *> *)x2
+                                                                         y:(NSArray<NSNumber *> *)y
+                                                                    epochs:(NSInteger)epochs;
+@end
+
 @interface NNPlaygroundTests : XCTestCase
 
 @end
@@ -266,6 +295,139 @@
     NSString *usage = [bundle localizedStringForKey:@"NSPhotoLibraryAddUsageDescription" value:@"__MISSING__" table:@"InfoPlist"];
     XCTAssertNotEqualObjects(usage, @"__MISSING__");
     XCTAssertGreaterThan(usage.length, 0);
+}
+
+- (void)testCustomDatasetCoordinateRoundTripAndClamping {
+    Class<CustomDatasetHelperTesting> helper = (Class<CustomDatasetHelperTesting>)NSClassFromString(@"NNPlayground.CustomDatasetHelper");
+    XCTAssertNotNil(helper);
+    CGRect bounds = CGRectMake(0, 0, 200, 200);
+    CGPoint center = [helper normalizedPointFrom:CGPointMake(100, 100) in:bounds];
+    XCTAssertEqualWithAccuracy(center.x, 0.0, 1e-6);
+    XCTAssertEqualWithAccuracy(center.y, 0.0, 1e-6);
+
+    CGPoint topLeft = [helper normalizedPointFrom:CGPointMake(-50, -50) in:bounds];
+    XCTAssertEqualWithAccuracy(topLeft.x, -0.98, 1e-6);
+    XCTAssertEqualWithAccuracy(topLeft.y, 0.98, 1e-6);
+
+    CGPoint bottomRight = [helper normalizedPointFrom:CGPointMake(250, 250) in:bounds];
+    XCTAssertEqualWithAccuracy(bottomRight.x, 0.98, 1e-6);
+    XCTAssertEqualWithAccuracy(bottomRight.y, -0.98, 1e-6);
+
+    CGPoint back = [helper viewPointFromX1:0.5 x2:-0.25 in:bounds];
+    XCTAssertEqualWithAccuracy(back.x, 150.0, 1e-6);
+    XCTAssertEqualWithAccuracy(back.y, 125.0, 1e-6);
+}
+
+- (void)testCustomDatasetThumbnailGeneration {
+    Class<CustomDatasetHelperTesting> helper = (Class<CustomDatasetHelperTesting>)NSClassFromString(@"NNPlayground.CustomDatasetHelper");
+    XCTAssertNotNil(helper);
+    UIImage *emptyThumb = [helper renderThumbnailWithX1:@[] x2:@[] y:@[] size:200];
+    XCTAssertNotNil(emptyThumb);
+    XCTAssertEqualWithAccuracy(emptyThumb.size.width, 200.0, 0.5);
+    XCTAssertEqualWithAccuracy(emptyThumb.size.height, 200.0, 0.5);
+
+    UIImage *dataThumb = [helper renderThumbnailWithX1:@[@(-0.5), @0.5, @0.1]
+                                                    x2:@[@0.5, @(-0.5), @0.2]
+                                                     y:@[@1, @(-1), @1]
+                                                  size:200];
+    XCTAssertNotNil(dataThumb);
+    XCTAssertEqualWithAccuracy(dataThumb.size.width, 200.0, 0.5);
+    XCTAssertEqualWithAccuracy(dataThumb.size.height, 200.0, 0.5);
+}
+
+- (void)testCustomDatasetEditorAddEraseUndoClear {
+    Class<CustomDatasetEditorTesting> editorClass = (Class<CustomDatasetEditorTesting>)NSClassFromString(@"NNPlayground.CustomDatasetViewController");
+    XCTAssertNotNil(editorClass);
+    __block NSArray<NSNumber *> *appliedX1 = nil;
+    __block BOOL appliedAutoTrain = NO;
+    UINavigationController *nav = [editorClass makeNavigationControllerWithInitialX1:@[]
+                                                                           initialX2:@[]
+                                                                            initialY:@[]
+                                                                             onApply:^(NSArray<NSNumber *> *x1, NSArray<NSNumber *> *x2, NSArray<NSNumber *> *y, BOOL autoTrain) {
+        appliedX1 = x1;
+        appliedAutoTrain = autoTrain;
+    }];
+    UIViewController<CustomDatasetEditorTesting> *editor = (UIViewController<CustomDatasetEditorTesting> *)nav.topViewController;
+    [editor loadViewIfNeeded];
+    XCTAssertEqual(editor.currentPointCount, 0);
+
+    [editor testAddPointWithX1:-0.5 x2:0.5 y:1.0];
+    [editor testAddPointWithX1:0.5 x2:-0.5 y:-1.0];
+    [editor testAddPointWithX1:-0.45 x2:0.48 y:1.0];
+    XCTAssertEqual(editor.currentPointCount, 3);
+
+    NSInteger removed = [editor testEraseNearWithX1:-0.5 x2:0.5 radius:0.2];
+    XCTAssertEqual(removed, 2);
+    XCTAssertEqual(editor.currentPointCount, 1);
+
+    [editor testUndo];
+    XCTAssertEqual(editor.currentPointCount, 3);
+
+    [editor testTriggerApplyWithAutoTrain:YES];
+    XCTAssertEqual(appliedX1.count, 3);
+    XCTAssertTrue(appliedAutoTrain);
+
+    [editor testClear];
+    XCTAssertEqual(editor.currentPointCount, 0);
+    [editor testUndo];
+    XCTAssertEqual(editor.currentPointCount, 3);
+}
+
+- (void)testCustomDatasetOrientationPolicy {
+    Class<CustomDatasetEditorTesting> editorClass = (Class<CustomDatasetEditorTesting>)NSClassFromString(@"NNPlayground.CustomDatasetViewController");
+    Class<AppOrientationPolicy> appDelegateClass = (Class<AppOrientationPolicy>)NSClassFromString(@"AppDelegate");
+    XCTAssertNotNil(editorClass);
+    XCTAssertNotNil(appDelegateClass);
+    UINavigationController *nav = [editorClass makeNavigationControllerWithInitialX1:@[] initialX2:@[] initialY:@[] onApply:^(NSArray<NSNumber *> *x1, NSArray<NSNumber *> *x2, NSArray<NSNumber *> *y, BOOL autoTrain) {}];
+    UIViewController *host = [self layoutController];
+    UIWindowScene *scene = host.view.window.windowScene;
+    XCTAssertEqual([nav supportedInterfaceOrientations],
+                   [appDelegateClass supportedOrientationsForWindowScene:scene]);
+}
+
+- (void)testCustomDatasetNetworkLearningLargeAndSmall {
+    Class<CustomDatasetLearningVerification> vcClass = (Class<CustomDatasetLearningVerification>)NSClassFromString(@"ViewController");
+    XCTAssertNotNil(vcClass);
+
+    // 80 点非线性 XOR 分布
+    NSMutableArray<NSNumber *> *lx1 = [NSMutableArray array];
+    NSMutableArray<NSNumber *> *lx2 = [NSMutableArray array];
+    NSMutableArray<NSNumber *> *ly = [NSMutableArray array];
+    for (int i = 0; i < 80; i++) {
+        double x1 = ((i % 4) < 2 ? -0.55 : 0.55) + ((i / 4) % 5 - 2) * 0.06;
+        double x2 = ((i % 2) == 0 ? -0.55 : 0.55) + ((i / 20) - 1.5) * 0.06;
+        [lx1 addObject:@(x1)];
+        [lx2 addObject:@(x2)];
+        [ly addObject:@(x1 * x2 > 0 ? 1.0 : -1.0)];
+    }
+    NSDictionary<NSString *, NSNumber *> *largeRes = [vcClass verifyCustomDatasetLearningForX1:lx1 x2:lx2 y:ly epochs:180];
+    XCTAssertLessThan(largeRes[@"finalLoss"].doubleValue, largeRes[@"initialLoss"].doubleValue * 0.35);
+    XCTAssertGreaterThanOrEqual(largeRes[@"accuracy"].doubleValue, 0.90);
+
+    // 6 点小样本（少于默认 batch = 10），验证冲刷剩余梯度后也能收敛
+    NSArray<NSNumber *> *sx1 = @[@(-0.7), @(-0.5), @(-0.6), @0.7, @0.5, @0.6];
+    NSArray<NSNumber *> *sx2 = @[@0.4, @0.6, @(-0.2), @(-0.4), @(-0.6), @0.2];
+    NSArray<NSNumber *> *sy = @[@1, @1, @1, @(-1), @(-1), @(-1)];
+    NSDictionary<NSString *, NSNumber *> *smallRes = [vcClass verifyCustomDatasetLearningForX1:sx1 x2:sx2 y:sy epochs:100];
+    XCTAssertLessThan(smallRes[@"finalLoss"].doubleValue, smallRes[@"initialLoss"].doubleValue * 0.25);
+    XCTAssertGreaterThanOrEqual(smallRes[@"accuracy"].doubleValue, 1.0);
+}
+
+- (void)testCustomDatasetLocalizationKeysExist {
+    NSBundle *bundle = [NSBundle mainBundle];
+    NSArray<NSString *> *keys = @[
+        @"draw.entry_label", @"draw.title", @"draw.cancel", @"draw.apply", @"draw.apply_and_train",
+        @"draw.tool_title", @"draw.tool.blue", @"draw.tool.orange", @"draw.tool.eraser",
+        @"draw.brush_title", @"draw.brush.fine", @"draw.brush.medium", @"draw.brush.wide",
+        @"draw.undo", @"draw.clear", @"draw.empty_hint", @"draw.count_format",
+        @"draw.status.empty", @"draw.status.need_more", @"draw.status.single_class",
+        @"draw.status.ready", @"draw.status.full",
+    ];
+    for (NSString *key in keys) {
+        NSString *value = [bundle localizedStringForKey:key value:@"__MISSING__" table:@"Localizable"];
+        XCTAssertNotEqualObjects(value, @"__MISSING__", @"缺少本地化键 %@", key);
+        XCTAssertGreaterThan(value.length, 0);
+    }
 }
 
 - (void)setUp {

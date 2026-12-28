@@ -270,4 +270,91 @@
 
 - (void)testGuideChinese { [self exerciseGuideLanguage:@"zh-Hans"]; }
 - (void)testGuideEnglish { [self exerciseGuideLanguage:@"en"]; }
+
+- (void)testCustomDrawnDatasetChinese {
+    XCUIApplication *app = [self launchStoreLanguage:@"zh-Hans"];
+    XCUIElement *drawEntry = app.buttons[@"drawDatasetButton"];
+    XCTAssertTrue([drawEntry waitForExistenceWithTimeout:5]);
+    [drawEntry tap];
+
+    XCUIElement *canvas = app.otherElements[@"drawCanvasView"];
+    XCTAssertTrue([canvas waitForExistenceWithTimeout:5]);
+    XCUIElement *clearBtn = app.buttons[@"drawClearButton"];
+    if (clearBtn.exists && clearBtn.isEnabled) {
+        [clearBtn tap];
+    }
+    XCUIElement *countLabel = app.staticTexts[@"drawCountLabel"];
+    XCTAssertTrue(countLabel.exists);
+    NSString *initialCount = countLabel.label;
+
+    // 蓝点绘制（弧形外环上侧与左下）
+    XCUICoordinate *b1 = [canvas coordinateWithNormalizedOffset:CGVectorMake(0.20, 0.28)];
+    XCUICoordinate *b2 = [canvas coordinateWithNormalizedOffset:CGVectorMake(0.50, 0.16)];
+    XCUICoordinate *b3 = [canvas coordinateWithNormalizedOffset:CGVectorMake(0.80, 0.28)];
+    [b1 pressForDuration:0.05 thenDragToCoordinate:b2];
+    [b2 pressForDuration:0.05 thenDragToCoordinate:b3];
+    XCUICoordinate *b4 = [canvas coordinateWithNormalizedOffset:CGVectorMake(0.20, 0.72)];
+    XCUICoordinate *b5 = [canvas coordinateWithNormalizedOffset:CGVectorMake(0.50, 0.84)];
+    XCUICoordinate *b6 = [canvas coordinateWithNormalizedOffset:CGVectorMake(0.80, 0.72)];
+    [b4 pressForDuration:0.05 thenDragToCoordinate:b5];
+    [b5 pressForDuration:0.05 thenDragToCoordinate:b6];
+
+    // 切换到橙色工具绘制（中间横向 S 型岛屿）
+    XCUIElement *orangeTool = app.buttons[@"drawToolOrange"];
+    XCTAssertTrue([orangeTool waitForExistenceWithTimeout:3]);
+    [orangeTool tap];
+    XCUICoordinate *o1 = [canvas coordinateWithNormalizedOffset:CGVectorMake(0.32, 0.50)];
+    XCUICoordinate *o2 = [canvas coordinateWithNormalizedOffset:CGVectorMake(0.50, 0.44)];
+    XCUICoordinate *o3 = [canvas coordinateWithNormalizedOffset:CGVectorMake(0.68, 0.56)];
+    [o1 pressForDuration:0.05 thenDragToCoordinate:o2];
+    [o2 pressForDuration:0.05 thenDragToCoordinate:o3];
+
+    XCTAssertNotEqualObjects(countLabel.label, initialCount, @"绘制后点数应更新");
+
+    // 测试撤销并补画
+    NSString *beforeUndo = countLabel.label;
+    XCUIElement *undoBtn = app.buttons[@"drawUndoButton"];
+    XCTAssertTrue(undoBtn.isEnabled);
+    [undoBtn tap];
+    XCTAssertNotEqualObjects(countLabel.label, beforeUndo, @"撤销后点数应变化");
+    [o2 pressForDuration:0.05 thenDragToCoordinate:o3];
+
+    [NSThread sleepForTimeInterval:0.4];
+    XCTAttachment *editorShot = [XCTAttachment attachmentWithScreenshot:XCUIScreen.mainScreen.screenshot];
+    editorShot.name = @"custom-draw-editor";
+    editorShot.lifetime = XCTAttachmentLifetimeKeepAlways;
+    [self addAttachment:editorShot];
+    NSLog(@"CUSTOM_DRAW_CAPTURE_READY editor");
+
+    // 应用并开始训练
+    XCUIElement *applyTrain = app.buttons[@"drawApplyTrainButton"];
+    XCTAssertTrue(applyTrain.isEnabled);
+    [applyTrain tap];
+    XCTAssertTrue([app.buttons[@"reviewRun"] waitForExistenceWithTimeout:5]);
+    [app.buttons[@"reviewSpeed"] tap];
+    [NSThread sleepForTimeInterval:3.5];
+    [app.buttons[@"reviewRun"] tap];
+
+    [NSThread sleepForTimeInterval:0.4];
+    XCTAttachment *trainedShot = [XCTAttachment attachmentWithScreenshot:XCUIScreen.mainScreen.screenshot];
+    trainedShot.name = @"custom-draw-trained";
+    trainedShot.lifetime = XCTAttachmentLifetimeKeepAlways;
+    [self addAttachment:trainedShot];
+    NSLog(@"CUSTOM_DRAW_CAPTURE_READY trained");
+
+    // 打开设置面板查看第 5 个手绘数据集缩略图并用原空白点击方式关闭
+    [app.buttons[@"reviewConfigure"] tap];
+    XCUIElement *customDataBtn = app.buttons[@"reviewCustomData"];
+    XCTAssertTrue([customDataBtn waitForExistenceWithTimeout:5]);
+    XCTAssertTrue(customDataBtn.isHittable);
+    [NSThread sleepForTimeInterval:0.4];
+    XCTAttachment *settingsShot = [XCTAttachment attachmentWithScreenshot:XCUIScreen.mainScreen.screenshot];
+    settingsShot.name = @"custom-draw-settings";
+    settingsShot.lifetime = XCTAttachmentLifetimeKeepAlways;
+    [self addAttachment:settingsShot];
+    NSLog(@"CUSTOM_DRAW_CAPTURE_READY settings");
+
+    [self closeStoreSettings:app];
+    XCTAssertTrue(app.buttons[@"reviewRun"].isHittable);
+}
 @end
