@@ -69,3 +69,27 @@
 "save.confirm" = "Save";
 "save.generating" = "Generating image...";
 "save.success" = "Saved to Photos";
+
+/* Custom drawn dataset */
+"draw.entry_label" = "Draw Custom Dataset";
+"draw.title" = "Draw Data";
+"draw.cancel" = "Cancel";
+"draw.apply" = "Apply";
+"draw.apply_and_train" = "Apply & Train";
+"draw.tool_title" = "Brush Tool";
+"draw.tool.blue" = "Blue (+1)";
+"draw.tool.orange" = "Orange (-1)";
+"draw.tool.eraser" = "Eraser";
+"draw.brush_title" = "Spread";
+"draw.brush.fine" = "Fine";
+"draw.brush.medium" = "Medium";
+"draw.brush.wide" = "Wide";
+"draw.undo" = "Undo";
+"draw.clear" = "Clear";
+"draw.empty_hint" = "Tap or drag to draw blue & orange samples\nThen train the neural network on your pattern";
+"draw.count_format" = "Blue %d · Orange %d · Total %d / %d";
+"draw.status.empty" = "No points yet. Draw at least 2 points to apply.";
+"draw.status.need_more" = "Draw at least 2 points before applying.";
+"draw.status.single_class" = "Only one class drawn. Add the other class to learn a boundary.";
+"draw.status.ready" = "Ready. Samples will be split into train and test sets by class.";
+"draw.status.full" = "Reached the %d-point limit. Use the eraser to adjust.";

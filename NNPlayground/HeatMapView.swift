@@ -17,6 +17,13 @@ import UIKit
     
     var backgroundLayer = CALayer()
     var dataLayer = CALayer()
+    @objc let drawButton = UIButton(type: .system)
+    @objc var onTapDraw: (() -> Void)?
+    @objc var isCustomDatasetActive: Bool = false {
+        didSet {
+            updateDrawButtonStyle()
+        }
+    }
     
     func initLayer(){
         backgroundLayer.frame = CGRect(x: 0, y: 0, width: self.frame.size.width, height: self.frame.size.height)
@@ -24,9 +31,52 @@ import UIKit
         dataLayer.frame = CGRect(x: 0, y: 0, width: self.frame.size.width, height: self.frame.size.height)
         self.layer.insertSublayer(dataLayer, at: 1)
         
+        setupDrawButton()
+        
         let recognizer = UILongPressGestureRecognizer(target: self, action: #selector(HeatMapView.longpress))
         recognizer.minimumPressDuration = 1;
         self.addGestureRecognizer(recognizer)
+    }
+    
+    private func setupDrawButton() {
+        let config = UIImage.SymbolConfiguration(pointSize: 12, weight: .semibold)
+        let image = UIImage(systemName: "hand.draw", withConfiguration: config)
+            ?? UIImage(systemName: "scribble.variable", withConfiguration: config)
+        drawButton.setImage(image, for: .normal)
+        drawButton.frame = CGRect(x: 6, y: 6, width: 26, height: 26)
+        drawButton.layer.cornerRadius = 13
+        drawButton.layer.borderWidth = 1.2
+        drawButton.layer.shadowColor = UIColor.black.cgColor
+        drawButton.layer.shadowOpacity = 0.22
+        drawButton.layer.shadowRadius = 2.5
+        drawButton.layer.shadowOffset = CGSize(width: 0, height: 1)
+        drawButton.accessibilityIdentifier = "drawDatasetButton"
+        drawButton.accessibilityLabel = NSLocalizedString("draw.entry_label", comment: "")
+        drawButton.addTarget(self, action: #selector(handleDrawTap), for: .touchUpInside)
+        addSubview(drawButton)
+        updateDrawButtonStyle()
+    }
+    
+    private func updateDrawButtonStyle() {
+        let accentDark = UIColor(red: 24/255.0, green: 61/255.0, blue: 78/255.0, alpha: 1)
+        if isCustomDatasetActive {
+            drawButton.backgroundColor = UIColor.white.withAlphaComponent(0.94)
+            drawButton.tintColor = blue
+            drawButton.layer.borderColor = blue.cgColor
+        } else {
+            drawButton.backgroundColor = UIColor.white.withAlphaComponent(0.88)
+            drawButton.tintColor = accentDark
+            drawButton.layer.borderColor = UIColor.black.withAlphaComponent(0.18).cgColor
+        }
+    }
+    
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        bringSubviewToFront(drawButton)
+    }
+    
+    @objc private func handleDrawTap() {
+        onTapDraw?()
     }
     
     @objc func longpress(_ rec:UILongPressGestureRecognizer){

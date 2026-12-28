@@ -28,7 +28,7 @@ class SelectDataButton: UIButton {
         layer.cornerRadius = 5
         layer.borderWidth = 2
         layer.borderColor = UIColor.black.cgColor
-        alpha = 0.4
+        alpha = isChosen ? 1 : 0.4
     }
     
 }

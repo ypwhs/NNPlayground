@@ -69,3 +69,27 @@
 "save.confirm" = "确定";
 "save.generating" = "生成图像中";
 "save.success" = "成功保存到相册";
+
+/* 手绘数据分布 */
+"draw.entry_label" = "手绘数据分布";
+"draw.title" = "手绘数据分布";
+"draw.cancel" = "取消";
+"draw.apply" = "应用";
+"draw.apply_and_train" = "应用并开始训练";
+"draw.tool_title" = "画笔工具";
+"draw.tool.blue" = "蓝 (+1)";
+"draw.tool.orange" = "橙 (-1)";
+"draw.tool.eraser" = "橡皮";
+"draw.brush_title" = "笔刷散布";
+"draw.brush.fine" = "精准";
+"draw.brush.medium" = "适中";
+"draw.brush.wide" = "宽散";
+"draw.undo" = "撤销";
+"draw.clear" = "清空";
+"draw.empty_hint" = "点击或拖动绘制蓝 / 橙样本点\n画完后即可让神经网络学习该分布";
+"draw.count_format" = "蓝 %d · 橙 %d · 共 %d / %d";
+"draw.status.empty" = "尚未绘制样本点，至少需要 2 个点。";
+"draw.status.need_more" = "至少绘制 2 个样本点后才能应用。";
+"draw.status.single_class" = "当前仅有一类样本，建议再补画另一类以学习分类边界。";
+"draw.status.ready" = "分布已就绪，应用后将按训练集/测试集分层划分。";
+"draw.status.full" = "已达到 %d 点上限，可切换橡皮擦调整。";
