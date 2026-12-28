@@ -168,4 +168,5 @@ xcodebuild -project NNPlayground.xcodeproj -scheme NNPlayground \
 - 版本：`2026.12.28`，构建号：`2026.12.2801`（Debug 与 Release 同步更新）。
 - 变更摘要：移除热图左上角悬浮手绘按钮，避免遮挡热图与样本点；将 `36×36` 圆形手绘入口按钮移至热图下方「显示测试数据 / 离散化输出」复选框右侧并与热图右齐，为中英文复选框文案添加最小 `0.82` 缩放保护。
 - 归档与校验：`NNPlaygroundTests` 23/23 通过；`iPhone 18 Pro Max`（手绘、`testLeft`、`testStoreEnglish`）、`iPhone 17e`（手绘）、`iPad Pro 13-inch (M5)`（手绘、`testStoreIPadSaveSheetCancel`）全通过；Release 真机归档成功；`ITSAppUsesNonExemptEncryption=false`；`otool -L` 确认零网络框架链接；entitlements 不含 `com.apple.security.network.client`。
-- TestFlight 上传状态：通过 Cloud Managed Apple Distribution 上传至 App Store Connect 成功（`EXPORT SUCCEEDED`）；`buildUpload` `212f05c9-388a-4c2f-bf2b-cf21eb06abcc` 当前在苹果后台处理队列中（`PROCESSING`，零错误、零警告）；内部测试组 `App Store Connect Users` 已开启 `hasAccessToAllBuilds=true`，处理变为 `VALID` 后将自动进入内部测试。
+- TestFlight 上传状态：通过 Cloud Managed Apple Distribution 上传至 App Store Connect 成功（`EXPORT SUCCEEDED`）；构建 `212f05c9-388a-4c2f-bf2b-cf21eb06abcc`（`2026.12.2801`）处理状态为 `VALID`，`usesNonExemptEncryption=false`，已补齐中英文测试说明。
+- App Store 提审记录：2026-12-29 01:26 已创建并提交 `2026.12.28`（构建 `2026.12.2801`、`versionId` `8ef28b14-449d-4385-b2d3-6bca4933bf3e`、`AFTER_APPROVAL` 过审自动发布），同步更新中英文版本说明、简介与审核备注；`reviewSubmission` `b7dbfe1c-3cb6-4c3e-99a5-64645d6a09aa` 与版本状态均为 `WAITING_FOR_REVIEW`。
