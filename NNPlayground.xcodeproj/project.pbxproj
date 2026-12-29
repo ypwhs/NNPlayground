@@ -673,7 +673,7 @@
 				CODE_SIGN_ENTITLEMENTS = NNPlayground/NNPlayground.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 2026.12.2801;
+				CURRENT_PROJECT_VERSION = 2026.12.29;
 				DEVELOPMENT_TEAM = W26WBSVK66;
 				EXCLUDED_ARCHS = "";
 				INFOPLIST_FILE = NNPlayground/Info.plist;
@@ -685,7 +685,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 2026.12.28;
+				MARKETING_VERSION = 2026.12.29;
 				ONLY_ACTIVE_ARCH = YES;
 				OTHER_LDFLAGS = "";
 				PRODUCT_BUNDLE_IDENTIFIER = com.yangpeiwen.NNPlayground2;
@@ -711,7 +711,7 @@
 				CODE_SIGN_ENTITLEMENTS = NNPlayground/NNPlayground.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 2026.12.2801;
+				CURRENT_PROJECT_VERSION = 2026.12.29;
 				DEVELOPMENT_TEAM = W26WBSVK66;
 				EXCLUDED_ARCHS = "";
 				INFOPLIST_FILE = NNPlayground/Info.plist;
@@ -723,7 +723,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 2026.12.28;
+				MARKETING_VERSION = 2026.12.29;
 				ONLY_ACTIVE_ARCH = YES;
 				OTHER_LDFLAGS = "";
 				PRODUCT_BUNDLE_IDENTIFIER = com.yangpeiwen.NNPlayground2;
