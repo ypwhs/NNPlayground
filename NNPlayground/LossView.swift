@@ -9,6 +9,7 @@
 import UIKit
 
 @objcMembers class LossView: UIView {
+    static let maxHistoryCount = 1000
     var train:[CGFloat] = []
     var test:[CGFloat] = []
     
@@ -103,9 +104,34 @@ import UIKit
         context?.drawPath(using: .stroke)
     }
     
+    private func compactHistoryIfNeeded() {
+        while min(train.count, test.count) > Self.maxHistoryCount {
+            let count = min(train.count, test.count)
+            var compactedTrain: [CGFloat] = []
+            var compactedTest: [CGFloat] = []
+            compactedTrain.reserveCapacity(count / 2 + 2)
+            compactedTest.reserveCapacity(count / 2 + 2)
+
+            var i = 0
+            while i < count {
+                compactedTrain.append(train[i])
+                compactedTest.append(test[i])
+                i += 2
+            }
+            let lastIndex = count - 1
+            if lastIndex % 2 != 0 {
+                compactedTrain.append(train[lastIndex])
+                compactedTest.append(test[lastIndex])
+            }
+            train = compactedTrain
+            test = compactedTest
+        }
+    }
+
     func addLoss(_ a:Double, b:Double){
         train.append(CGFloat(a))
         test.append(CGFloat(b))
+        compactHistoryIfNeeded()
         setNeedsDisplay()
     }
     

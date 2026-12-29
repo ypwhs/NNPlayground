@@ -8,14 +8,53 @@
 
 #import "ViewController.h"
 #import "AppDelegate.h"
+#include <atomic>
 
 using namespace std;
 
-// 横屏翻转时尺寸可能不变，但右侧面板位置仍可能改变。
-static CGRect lastHeatMapLayoutFrame = CGRectZero;
+@interface NNPNodeRenderSnapshot : NSObject
+@property (nonatomic, strong) CALayer *nodeLayer;
+@property (nonatomic, strong) CALayer *shadowLayer;
+@property (nonatomic, strong) CAShapeLayer *triangleLayer;
+@property (nonatomic, strong) UIImage *image;
+@property (nonatomic) BOOL shouldUpdateVisibility;
+@property (nonatomic) BOOL isActive;
+@end
+
+@implementation NNPNodeRenderSnapshot
+@end
+
+@interface NNPLinkRenderSnapshot : NSObject
+@property (nonatomic, strong) CAShapeLayer *curveLayer;
+@property (nonatomic) CGFloat lineWidth;
+@property (nonatomic, strong) UIColor *strokeColor;
+@end
+
+@implementation NNPLinkRenderSnapshot
+@end
+
+static dispatch_queue_t trainingQueue(void) {
+    static dispatch_queue_t queue = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        dispatch_queue_attr_t attr = dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0);
+        queue = dispatch_queue_create("com.nnplayground.training", attr);
+    });
+    return queue;
+}
+
+static CGColorSpaceRef sharedExportRGBColorSpace(void) {
+    static CGColorSpaceRef colorSpace = NULL;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        colorSpace = CGColorSpaceCreateDeviceRGB();
+    });
+    return colorSpace;
+}
 
 @interface ViewController ()
 @property (nonatomic) CGSize lastNodeLayoutSize;
+@property (nonatomic) CGRect lastHeatMapLayoutFrame;
 @property (nonatomic) BOOL didFinishInitialLayout;
 @property (nonatomic, strong) UIStackView *controlStack;
 @property (nonatomic, strong) UIButton *drawDatasetButton;
@@ -49,12 +88,12 @@ bool discretize = false;
 - (void)buildInputImage{
     //创建input图像
     vector<Node*> &inputLayer = *network->network[0];
+    if (inputLayer.size() < 2) return;
     for(int j = 0; j < 100; j++){
+        double yVal = (j - 50.0)/50*6;
         for(int i = 0; i < 100; i++){
-            for(int k = 0; k < inputLayer.size(); k++){
-                inputLayer[0]->updateBitmapPixel(i, j, (i - 50.0)/50*6, discretize);
-                inputLayer[1]->updateBitmapPixel(i, j, (j - 50.0)/50*6, discretize);
-            }
+            inputLayer[0]->updateBitmapPixel(i, j, (i - 50.0)/50*6, discretize);
+            inputLayer[1]->updateBitmapPixel(i, j, yVal, discretize);
         }
     }
 }
@@ -144,7 +183,7 @@ void dataset_circle(){
 
 void dataset_twoGaussData(){
     for(int i = 0; i < DATA_NUM; i++){
-        rawy[i] = i > DATA_NUM/2 ? 1 : -1;
+        rawy[i] = i >= DATA_NUM/2 ? 1 : -1;
         double variance = 0.14 + noise*0.5;
         rawx1[i] = normalRandom(rawy[i] * 0.4, variance);
         rawx2[i] = normalRandom(rawy[i] * 0.4, variance);
@@ -225,8 +264,7 @@ static void shuffleSamples(double *x1, double *x2, double *y, int count) {
 }
 
 - (void)updateDataset{
-    _runButton.isRunButton = true;
-    always = false;
+    [self pauseTraining];
     [networkLock lock];
     
     if (dataset == Custom && customRawX1.size() < 2) {
@@ -304,19 +342,7 @@ static void shuffleSamples(double *x1, double *x2, double *y, int count) {
                 break;
         }
         
-        //Fisher-Yates algorithm
-        for(int i = 0; i < DATA_NUM; i++){
-            int r = floor(drand(0, DATA_NUM));
-            double t1 = rawx1[i];
-            double t2 = rawx2[i];
-            double t3 = rawy[i];
-            rawx1[i] = rawx1[r];
-            rawx2[i] = rawx2[r];
-            rawy[i] = rawy[r];
-            rawx1[r] = t1;
-            rawx2[r] = t2;
-            rawy[r] = t3;
-        }
+        shuffleSamples(rawx1, rawx2, rawy, DATA_NUM);
         
         trainNum = ratioOfTrainingData * DATA_NUM;
         testNum = DATA_NUM - trainNum;
@@ -340,8 +366,7 @@ static void shuffleSamples(double *x1, double *x2, double *y, int count) {
 }
 
 - (void) reset{
-    _runButton.isRunButton = true;
-    always = false;
+    [self pauseTraining];
     [networkLock lock];
     [networkLock unlock];
     [self ui:^{
@@ -369,52 +394,101 @@ bool isSpeedUp = false;
 UIImage * image;
 - (void) getHeatData{
     [networkLock lock];
-    
+
+    double localInputs[2] = {0, 0};
+    bool useDiscretize = discretize;
     //用100*100网络获取每个结点的输出
     for(int j = 0; j < 100; j++){
+        localInputs[1] = (j - 50.0)/50.0;
         for(int i = 0; i < 100; i++){
-            inputs[0] = (i - 50.0)/50;
-            inputs[1] = (j - 50.0)/50;
-            network->forwardProp(inputs, 2, i, j, discretize);
+            localInputs[0] = (i - 50.0)/50.0;
+            network->forwardProp(localInputs, 2, i, j, useDiscretize);
         }
     }
-    
-    [self ui:^{
-        //更新大图
-        Node * outputNode = (*network->network[layers-1])[0];
-        
-        [self->_heatMap.backgroundLayer setContents:(id)outputNode->getImage().CGImage];
-        
-        //更新小图
-        for(int i = 0; i < layers - 1; i++){
-            for(int j = 0; j < networkShape[i]; j++){
-                Node * node = (*network->network[i])[j];
-                [CATransaction begin];
-                [CATransaction setValue:(id)kCFBooleanTrue forKey:kCATransactionDisableActions];
-                if(layers < 5 && i > 0){
-                    node->updateVisibility();
-                }
-                [node->nodeLayer setContents:(id)node->getImage().CGImage];
-                [CATransaction commit];
+
+    int netLayers = network->numLayers;
+    UIImage *outputImage = nil;
+    NSMutableArray<NNPNodeRenderSnapshot *> *nodeSnapshots = [NSMutableArray array];
+    NSMutableArray<NNPLinkRenderSnapshot *> *linkSnapshots = [NSMutableArray array];
+
+    if (netLayers > 0 && !network->network[netLayers - 1]->empty()) {
+        Node *outputNode = (*network->network[netLayers - 1])[0];
+        outputImage = outputNode->getImage();
+    }
+
+    for (int i = 0; i < netLayers - 1; i++) {
+        int layerNodeCount = (int)network->network[i]->size();
+        for (int j = 0; j < layerNodeCount; j++) {
+            Node *node = (*network->network[i])[j];
+            NNPNodeRenderSnapshot *nodeSnap = [[NNPNodeRenderSnapshot alloc] init];
+            nodeSnap.nodeLayer = node->nodeLayer;
+            nodeSnap.shadowLayer = node->shadowLayer;
+            nodeSnap.triangleLayer = node->triangleLayer;
+            nodeSnap.image = node->getImage();
+            nodeSnap.shouldUpdateVisibility = (netLayers < 5 && i > 0);
+            if (nodeSnap.shouldUpdateVisibility) {
+                nodeSnap.isActive = node->isVisuallyActive();
+            }
+            [nodeSnapshots addObject:nodeSnap];
+
+            for (size_t k = 0; k < node->outputs.size(); k++) {
+                Link *link = node->outputs[k];
+                CGFloat width = fabs(link->weight);
+                if (width < 0.5) width = 0.5;
+                if (width > 4.0) width = 4.0;
+                unsigned int color = getColor(-link->weight);
+                NNPLinkRenderSnapshot *linkSnap = [[NNPLinkRenderSnapshot alloc] init];
+                linkSnap.curveLayer = link->curveLayer;
+                linkSnap.lineWidth = width;
+                linkSnap.strokeColor = [UIColor colorWithRed:(color & 0xFF) / 256.0
+                                                       green:((color >> 8) & 0xFF) / 256.0
+                                                        blue:((color >> 16) & 0xFF) / 256.0
+                                                       alpha:1.0];
+                [linkSnapshots addObject:linkSnap];
             }
         }
-        
-        //更新线宽，颜色
-        for(int i = 0; i < layers - 1; i++){
-            for(int j = 0; j < networkShape[i]; j++){
-                Node * node = (*network->network[i])[j];
-                for(int k = 0; k < node->outputs.size(); k++){
-                    [CATransaction begin];
-                    [CATransaction setValue:(id)kCFBooleanTrue forKey:kCATransactionDisableActions];
-                    node->outputs[k]->updateCurve();
-                    [CATransaction commit];
-                }
-            }
-        }
-        
-    }];
-    
+    }
+
     [networkLock unlock];
+
+    __weak typeof(self) weakSelf = self;
+    [self ui:^{
+        typeof(self) strongSelf = weakSelf;
+        if (!strongSelf) return;
+
+        [CATransaction begin];
+        [CATransaction setValue:(id)kCFBooleanTrue forKey:kCATransactionDisableActions];
+
+        if (outputImage != nil) {
+            [strongSelf.heatMap.backgroundLayer setContents:(id)outputImage.CGImage];
+        }
+
+        CGColorRef clearColor = [UIColor clearColor].CGColor;
+        CGColorRef blackColor = [UIColor blackColor].CGColor;
+        CGColorRef dimBlackColor = [[UIColor blackColor] colorWithAlphaComponent:0.2].CGColor;
+
+        for (NNPNodeRenderSnapshot *nodeSnap in nodeSnapshots) {
+            if (nodeSnap.shouldUpdateVisibility) {
+                if (nodeSnap.isActive) {
+                    nodeSnap.shadowLayer.backgroundColor = blackColor;
+                    nodeSnap.nodeLayer.borderColor = blackColor;
+                    nodeSnap.triangleLayer.fillColor = blackColor;
+                } else {
+                    nodeSnap.shadowLayer.backgroundColor = clearColor;
+                    nodeSnap.nodeLayer.borderColor = dimBlackColor;
+                    nodeSnap.triangleLayer.fillColor = dimBlackColor;
+                }
+            }
+            [nodeSnap.nodeLayer setContents:(id)nodeSnap.image.CGImage];
+        }
+
+        for (NNPLinkRenderSnapshot *linkSnap in linkSnapshots) {
+            linkSnap.curveLayer.lineWidth = linkSnap.lineWidth;
+            linkSnap.curveLayer.strokeColor = linkSnap.strokeColor.CGColor;
+        }
+
+        [CATransaction commit];
+    }];
 }
 
 
@@ -428,12 +502,14 @@ unsigned int * outputBitmap = new unsigned int[bigOutputImageWidth*bigOutputImag
     double halfWidth = bigOutputImageWidth/2;
     double localInputs[2] = {0, 0};
     [networkLock lock];
+    bool useDiscretize = discretize;
     for(int y = 0; y < bigOutputImageWidth; y++){
         for(int x = 0; x < bigOutputImageWidth; x++){
             localInputs[0] = (x - halfWidth)/halfWidth;
             localInputs[1] = (y - halfWidth)/halfWidth;
             double output = network->forwardProp(localInputs, 2);
-            outputBitmap[(bigOutputImageWidth-1-y)*bigOutputImageWidth + x] = getColor(-output);
+            double colorInput = useDiscretize ? (-output >= 0 ? 1.0 : -1.0) : -output;
+            outputBitmap[(bigOutputImageWidth-1-y)*bigOutputImageWidth + x] = getColor(colorInput);
         }
         if (y % 8 == 0 || y == bigOutputImageWidth - 1) {
             float progress = (float)(y + 1) / (float)bigOutputImageWidth;
@@ -442,13 +518,25 @@ unsigned int * outputBitmap = new unsigned int[bigOutputImageWidth*bigOutputImag
             }];
         }
     }
+    size_t byteCount = (size_t)bigOutputImageWidth * (size_t)bigOutputImageWidth * 4;
+    CFDataRef pixelData = CFDataCreate(kCFAllocatorDefault, (const UInt8 *)outputBitmap, byteCount);
     [networkLock unlock];
-    CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
-    CGContextRef bitmapContext = CGBitmapContextCreate(outputBitmap, bigOutputImageWidth, bigOutputImageWidth, 8, 4*bigOutputImageWidth, colorSpace, kCGBitmapByteOrder32Big | kCGImageAlphaNoneSkipLast);
-    CGColorSpaceRelease(colorSpace);
-    CGImageRef imageRef = CGBitmapContextCreateImage(bitmapContext);
+
+    CGDataProviderRef provider = CGDataProviderCreateWithCFData(pixelData);
+    CGImageRef imageRef = CGImageCreate(bigOutputImageWidth,
+                                        bigOutputImageWidth,
+                                        8,
+                                        32,
+                                        4 * bigOutputImageWidth,
+                                        sharedExportRGBColorSpace(),
+                                        kCGBitmapByteOrder32Big | kCGImageAlphaNoneSkipLast,
+                                        provider,
+                                        NULL,
+                                        true,
+                                        kCGRenderingIntentDefault);
+    CGDataProviderRelease(provider);
+    CFRelease(pixelData);
     bigOutputImage = [UIImage imageWithCGImage:imageRef];
-    CGContextRelease(bitmapContext);
     CGImageRelease(imageRef);
 }
 - (IBAction)resetClick:(ResetButton *)sender {
@@ -459,8 +547,19 @@ unsigned int * outputBitmap = new unsigned int[bigOutputImageWidth*bigOutputImag
 - (void) initNodeLayer{
     [networkLock lock];
     
+    int viewHeight = self.view.frame.size.height;
+    if (viewHeight == 320) {
+        _spreadView.buttonWidth = 29;
+    }
+    else {
+        _spreadView.buttonWidth = 36;
+    }
+
+    int netLayers = network->numLayers;
     CGRect frame = _heatMap.frame;
-    (*network->network[layers - 1])[0]->initNodeLayer(frame);   //将heatmap的frame设置到网络的输出结点
+    if (netLayers > 0 && !network->network[netLayers - 1]->empty()) {
+        (*network->network[netLayers - 1])[0]->initNodeLayer(frame);   //将heatmap的frame设置到网络的输出结点
+    }
     
     //计算各个坐标
     CGFloat margin = 24;
@@ -471,7 +570,7 @@ unsigned int * outputBitmap = new unsigned int[bigOutputImageWidth*bigOutputImag
     CGFloat y = margin + topInset;
     
     CGFloat width = frame.origin.x - x;
-    width /= layers - 1;    //两个结点的x坐标差
+    width /= (netLayers > 1 ? netLayers - 1 : 1);    //两个结点的x坐标差
     
     CGFloat height = self.view.bounds.size.height - y - margin;
     height /= 8;   // 固定 8 个槽位，节点数变化不改变布局
@@ -480,30 +579,24 @@ unsigned int * outputBitmap = new unsigned int[bigOutputImageWidth*bigOutputImag
     ndoeWidth = ndoeWidth > 50 ? 50 : ndoeWidth;
     frame.size = CGSizeMake(ndoeWidth, ndoeWidth);
 
-    for(int i = 0; i < layers - 1; i++){
-        for(int j = 0; j < networkShape[i]; j++){
+    for(int i = 0; i < netLayers - 1; i++){
+        int layerNodeCount = (int)network->network[i]->size();
+        for(int j = 0; j < layerNodeCount; j++){
             CGFloat nodeY = y + height*j;
             frame.origin = CGPointMake(x + width*i, nodeY);
             Node * node = (*network->network[i])[j];
             node->initNodeLayer(frame);
         }
         //最后一个Node的 frame
-        if (i > 0) {
+        if (i > 0 && _spreadView != nil &&
+            (NSUInteger)(i - 1) < _spreadView.addNodeButton.count &&
+            (NSUInteger)(i - 1) < _spreadView.subNodeButton.count) {
             AddButton *addButton = [_spreadView.addNodeButton objectAtIndex:(i - 1)];
             addButton.frame = CGRectMake(frame.origin.x, _spreadView.subNodeButtonY + 2 * _spreadView.buttonWidth, frame.size.width, frame.size.height);
             AddButton *subButton = [_spreadView.subNodeButton objectAtIndex:(i - 1)];
             subButton.frame = CGRectMake(frame.origin.x, _spreadView.subNodeButtonY, frame.size.width, frame.size.height);
         }
     }
-    
-    int viewHeight = self.view.frame.size.height;
-    if (viewHeight == 320) {
-        _spreadView.buttonWidth = 29;
-    }
-    else {
-        _spreadView.buttonWidth = 36;
-    }
-
     
     [networkLock unlock];
     
@@ -512,12 +605,14 @@ unsigned int * outputBitmap = new unsigned int[bigOutputImageWidth*bigOutputImag
     [networkLock lock];
     
     //将每个结点的layer，每个连接线的layer都插入到view中
-    for(int i = 0; i < layers - 1; i++){
-        for(int j = 0; j < networkShape[i]; j++){
+    netLayers = network->numLayers;
+    for(int i = 0; i < netLayers - 1; i++){
+        int layerNodeCount = (int)network->network[i]->size();
+        for(int j = 0; j < layerNodeCount; j++){
             Node * node = (*network->network[i])[j];
             [self.view.layer addSublayer:node->nodeLayer];
             [self.view.layer addSublayer:node->triangleLayer];
-            if(layers < 5 && i > 0){
+            if(netLayers < 5 && i > 0){
                 node->updateVisibility();
             }
             [CATransaction begin];
@@ -525,7 +620,7 @@ unsigned int * outputBitmap = new unsigned int[bigOutputImageWidth*bigOutputImag
             [node->nodeLayer setContents:(id)node->getImage().CGImage];
             [self.view.layer insertSublayer:node->shadowLayer atIndex:0];
             
-            for(int k = 0; k < node->outputs.size(); k++){
+            for(size_t k = 0; k < node->outputs.size(); k++){
                 Link * link = node->outputs[k];
                 link->initCurve();
                 [self.view.layer insertSublayer:link->curveLayer atIndex:0];
@@ -539,6 +634,17 @@ unsigned int * outputBitmap = new unsigned int[bigOutputImageWidth*bigOutputImag
 
 //**************************** Train ****************************
 bool always = false;
+static std::atomic<bool> gTrainLoopRunning(false);
+static std::atomic<bool> gTrainTaskPending(false);
+
+static inline bool isTrainingRunning(void) {
+    return __atomic_load_n(&always, __ATOMIC_ACQUIRE);
+}
+
+static inline void setTrainingRunning(bool running) {
+    __atomic_store_n(&always, running, __ATOMIC_RELEASE);
+}
+
 NSString * toShow;
 NSString * fpsString;
 int trainBatch = 1;
@@ -548,14 +654,42 @@ int lastEpoch = 0;
 int speed = 0;
 double lastEpochTime = [NSDate date].timeIntervalSince1970;
 double trainLoss = 0, testLoss = 0;
+
+- (void)pauseTraining {
+    setTrainingRunning(false);
+    if ([NSThread isMainThread]) {
+        _runButton.isRunButton = YES;
+    } else {
+        __weak typeof(self) weakSelf = self;
+        [self ui:^{
+            weakSelf.runButton.isRunButton = YES;
+        }];
+    }
+}
+
+- (void)handleApplicationPauseNotification:(NSNotification *)notification {
+    if ([notification.object isKindOfClass:[UIScene class]]) {
+        UIWindowScene *currentScene = self.viewIfLoaded.window.windowScene;
+        if (currentScene != nil && notification.object != currentScene) {
+            return;
+        }
+    }
+    [self pauseTraining];
+}
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
 - (void)onestep{
     [networkLock lock];
     
+    double localInputs[2] = {0, 0};
     double loss = 0;
     for (int i = 0; i < testNum; i++) {
-        inputs[0] = testx1[i];
-        inputs[1] = testx2[i];
-        double output = network->forwardProp(inputs, 2);
+        localInputs[0] = testx1[i];
+        localInputs[1] = testx2[i];
+        double output = network->forwardProp(localInputs, 2);
         loss += 0.5 * pow(output - testy[i], 2);
     }
     testLoss = testNum > 0 ? loss/testNum : 0;
@@ -566,9 +700,9 @@ double trainLoss = 0, testLoss = 0;
     //进行trainBatch轮训练
     for(int n = 0; n < trainBatch; n++){
         for (int i = 0; i < trainNum; i++) {
-            inputs[0] = trainx1[i];
-            inputs[1] = trainx2[i];
-            double output = network->forwardProp(inputs, 2);
+            localInputs[0] = trainx1[i];
+            localInputs[1] = trainx2[i];
+            double output = network->forwardProp(localInputs, 2);
             network->backProp(trainy[i]);
             loss += 0.5 * pow(output - trainy[i], 2);
             trainEpoch++;
@@ -591,7 +725,19 @@ double trainLoss = 0, testLoss = 0;
     
     [networkLock unlock];
     double now = [NSDate date].timeIntervalSince1970;
-    speed = 1.0/(now - lastEpochTime);
+    double dt = now - lastEpochTime;
+    if (!isfinite(dt) || dt <= 1e-4) {
+        speed = 0;
+    } else {
+        double fps = 1.0 / dt;
+        if (!isfinite(fps) || fps < 0.0) {
+            speed = 0;
+        } else if (fps > 10000.0) {
+            speed = 10000;
+        } else {
+            speed = (int)fps;
+        }
+    }
     lastEpochTime = now;
 
     [self getHeatData];
@@ -614,43 +760,65 @@ double trainLoss = 0, testLoss = 0;
 double lastTrainTime = 0;
 int maxfps = 120;
 - (void)train{
-    while(always){
+    bool expected = false;
+    if (!gTrainLoopRunning.compare_exchange_strong(expected, true, std::memory_order_acq_rel)) {
+        return;
+    }
+    while(isTrainingRunning()){
         //帧数控制
-        if([NSDate date].timeIntervalSince1970 - lastTrainTime > 1.0/maxfps){
-            lastTrainTime = [NSDate date].timeIntervalSince1970;
+        double now = [NSDate date].timeIntervalSince1970;
+        if(now - lastTrainTime > 1.0/maxfps){
+            lastTrainTime = now;
             [self onestep];
         }
-        [NSThread sleepForTimeInterval:0.01/120];
-//        [NSThread sleepForTimeInterval:0.008];
+        if(!isTrainingRunning()){
+            break;
+        }
+        [NSThread sleepForTimeInterval:0.001];
     }
+    gTrainLoopRunning.store(false, std::memory_order_release);
 }
 
 - (IBAction)runNN:(RunButton *)sender {
-    always = sender.isRunButton;
-    sender.isRunButton = !sender.isRunButton;
-    lastEpochTime = (int)[NSDate date].timeIntervalSince1970;
-    [self xiancheng:^{[self train];}];
+    BOOL shouldRun = sender.isRunButton;
+    setTrainingRunning(shouldRun);
+    sender.isRunButton = !shouldRun;
+    if (shouldRun) {
+        lastEpochTime = [NSDate date].timeIntervalSince1970;
+        if (!gTrainTaskPending.exchange(true, std::memory_order_acq_rel)) {
+            __weak typeof(self) weakSelf = self;
+            dispatch_async(trainingQueue(), ^{
+                gTrainTaskPending.store(false, std::memory_order_release);
+                typeof(self) strongSelf = weakSelf;
+                if (!strongSelf || !isTrainingRunning()) {
+                    return;
+                }
+                [strongSelf train];
+            });
+        }
+    }
 }
 
 - (void)initSpreadView{
     NSArray *nib = [[NSBundle mainBundle]loadNibNamed:@"SpreadView" owner:self options:nil];
     _spreadView = [nib objectAtIndex:0];
-    ViewController *strongSelf = self;
+    __weak typeof(self) weakSelf = self;
     
     _spreadView.regenerate = ^{
-        [strongSelf resetNetworkShape];
+        [weakSelf resetNetworkShape];
     };
     
     _spreadView.didHide = ^{
-        [strongSelf restoreMainUIAfterSpread];
+        [weakSelf restoreMainUIAfterSpread];
     };
     
     _spreadView.introduce = ^{
-        [strongSelf presentGuide];
+        [weakSelf presentGuide];
     };
     
     //增加节点 layerNum:范围为[1,6]的第n隐藏层
     _spreadView.addNode = ^(NSInteger layerNum,NSInteger num){
+        typeof(self) strongSelf = weakSelf;
         networkShape[layerNum] += num;
         if(networkShape[layerNum] < 1)networkShape[layerNum] = 1;
         if(networkShape[layerNum] > 8)networkShape[layerNum] = 8;
@@ -663,14 +831,14 @@ int maxfps = 120;
         ratioOfTrainingData = (current+1.0)/10.0;   // 0.1~0.9
         if(ratioOfTrainingData != lastRatio){
             lastRatio = ratioOfTrainingData;
-            [strongSelf updateDataset];
+            [weakSelf updateDataset];
         }
     };
     _spreadView.setNoise = ^(NSInteger current){
         noise = current / 20.0;    //0~50%
         if(noise != lastNoise){
             lastNoise = noise;
-            [strongSelf updateDataset];
+            [weakSelf updateDataset];
         }
     };
     _spreadView.setBatchSize = ^(NSInteger current){
@@ -680,21 +848,23 @@ int maxfps = 120;
     //选择数据
     _spreadView.setCircleData = ^{
         dataset = Circle;
-        [strongSelf updateDataset];
+        [weakSelf updateDataset];
     };
     _spreadView.setExclusiveOrData = ^{
         dataset = Xor;
-        [strongSelf updateDataset];
+        [weakSelf updateDataset];
     };
     _spreadView.setGaussianData = ^{
         dataset = TwoGaussian;
-        [strongSelf updateDataset];
+        [weakSelf updateDataset];
     };
     _spreadView.setSpiralData = ^{
         dataset = Spiral;
-        [strongSelf updateDataset];
+        [weakSelf updateDataset];
     };
     _spreadView.setCustomData = ^{
+        typeof(self) strongSelf = weakSelf;
+        if (!strongSelf) return;
         if (customRawX1.size() >= 2 && dataset != Custom) {
             dataset = Custom;
             [strongSelf.spreadView selectCustomDatasetButton];
@@ -713,11 +883,11 @@ int maxfps = 120;
     };
     _spreadView.setActivation = ^(NSInteger num){
         activation = (ActivationFunction)num;
-        [strongSelf reset];
+        [weakSelf reset];
     };
     _spreadView.setRegularization = ^(NSInteger num){
         regularization = (RegularizationFunction)num;
-        [strongSelf reset];
+        [weakSelf reset];
     };
     _spreadView.setRegularizationRate = ^(NSInteger num){
         double form[] = {0,0.001,0.003,0.01,0.03,0.1,0.3,1,3,10};
@@ -726,22 +896,21 @@ int maxfps = 120;
 
     //增加层数
     _spreadView.addLayer = ^{
-        strongSelf.runButton.isRunButton = true;
-        always = false;
-        [NSThread sleepForTimeInterval:0.008];
+        typeof(self) strongSelf = weakSelf;
+        if (!strongSelf) return;
+        [strongSelf pauseTraining];
         
         [networkLock lock];
         int newLayers = (int)strongSelf.spreadView.layers;
-        always = false;
         int * oldNetworkShape = networkShape;
         
         networkShape = new int[newLayers];
         networkShape[0] = 2;
         int i = 1;
-        for(; i < layers - 1; i++){
+        for(; i < layers - 1 && i < newLayers - 1; i++){
             networkShape[i] = oldNetworkShape[i];
         }
-        int repeatValue = oldNetworkShape[layers - 2];
+        int repeatValue = (layers >= 2) ? oldNetworkShape[layers - 2] : 4;
         layers = newLayers;
         for(;i < layers - 1; i++){
             networkShape[i] = repeatValue;
@@ -761,22 +930,29 @@ CGFloat screenScale = [UIScreen mainScreen].scale;
     [super viewDidLoad];
     initColor();
     [self restoreSavedCustomDataset];
-    dataset = Circle;
-    [self updateDataset];
     [self initSpreadView];
+    [self alignControlButtons];
+    [self setupDrawDatasetButton];
     
     // 按钮尺寸统一由 alignControlButtons 设置，避免旧宽度与按钮栈约束冲突。
     [self.view layoutIfNeeded];
-    
+
+    dataset = Circle;
+    [self updateDataset];
 
     UILongPressGestureRecognizer *longpress = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(longpressAction:)];
     longpress.minimumPressDuration = 0.5;
     [_heatMap addGestureRecognizer:longpress];
-    [self resetNetwork];
     self.lastNodeLayoutSize = self.view.bounds.size;
+    self.lastHeatMapLayoutFrame = self.heatMap.frame;
     self.didFinishInitialLayout = YES;
-    [self alignControlButtons];
-    [self setupDrawDatasetButton];
+
+    NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
+    [center addObserver:self selector:@selector(handleApplicationPauseNotification:) name:UIApplicationWillResignActiveNotification object:nil];
+    [center addObserver:self selector:@selector(handleApplicationPauseNotification:) name:UIApplicationDidEnterBackgroundNotification object:nil];
+    [center addObserver:self selector:@selector(handleApplicationPauseNotification:) name:UISceneWillDeactivateNotification object:nil];
+    [center addObserver:self selector:@selector(handleApplicationPauseNotification:) name:UISceneDidEnterBackgroundNotification object:nil];
+
     __weak typeof(self) weakSelf = self;
     [self registerForTraitChanges:@[UITraitHorizontalSizeClass.class, UITraitVerticalSizeClass.class]
                       withHandler:^(__kindof id<UITraitEnvironment> traitEnvironment, UITraitCollection *previousCollection) {
@@ -800,8 +976,11 @@ MBProgressHUD *hud;
             hud.mode = MBProgressHUDModeCustomView;
             hud.customView = imageView;
         } else {
-            message = [error description];
+            BOOL isPermissionError = (error.code == 3311 || error.code == -3311 || error.code == 3310 || error.code == -3312);
+            message = NSLocalizedString(isPermissionError ? @"save.permission_denied" : @"save.failed", nil);
+            hud.mode = MBProgressHUDModeText;
         }
+        hud.label.numberOfLines = 0;
         hud.label.text = message;
         [hud hideAnimated:YES afterDelay:1];
     }];
@@ -832,7 +1011,13 @@ MBProgressHUD *hud;
     }
 }
 - (IBAction)oneStep:(id)sender {
-    [self onestep];
+    if (isTrainingRunning()) {
+        [self pauseTraining];
+    }
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(trainingQueue(), ^{
+        [weakSelf onestep];
+    });
 }
 
 bool isShowTestData = false;
@@ -875,20 +1060,28 @@ bool isShowTestData = false;
 }
 
 - (void)resetNetworkShape{
-    self.runButton.isRunButton = true;
-    always = false;
-    [NSThread sleepForTimeInterval:0.008];
+    [self pauseTraining];
     
     [networkLock lock];
     int newLayers = 3;
-    always = false;
     int * oldNetworkShape = networkShape;
     networkShape = new int[3]{2, 4, 1};
     layers = newLayers;
     delete[] oldNetworkShape;
-    
+
+    dataset = Circle;
+    ratioOfTrainingData = 0.5;
+    lastRatio = 0.5;
+    noise = 0;
+    lastNoise = 0;
+    batch = 10;
+    learningRate = 0.03;
+    activation = Tanh;
+    regularization = None;
+    regularizationRate = 0;
     [networkLock unlock];
-    [self reset];
+
+    [self updateDataset];
 }
 
 NSMutableArray<NSNumber *> *hiddenSubviewStates = nil;
@@ -1039,9 +1232,8 @@ NSMutableArray<NSNumber *> *hiddenSubviewStates = nil;
     if (self.presentedViewController != nil) {
         return;
     }
-    if (always) {
-        always = false;
-        _runButton.isRunButton = true;
+    if (isTrainingRunning()) {
+        [self pauseTraining];
     }
     NSMutableArray<NSNumber *> *nx1 = [NSMutableArray arrayWithCapacity:customRawX1.size()];
     NSMutableArray<NSNumber *> *nx2 = [NSMutableArray arrayWithCapacity:customRawX2.size()];
@@ -1365,9 +1557,9 @@ static NSTimer *layoutReviewTimer;
     if (!self.didFinishInitialLayout) return;
     CGSize size = self.view.bounds.size;
     if (!CGSizeEqualToSize(size, self.lastNodeLayoutSize) ||
-        !CGRectEqualToRect(self.heatMap.frame, lastHeatMapLayoutFrame)) {
+        !CGRectEqualToRect(self.heatMap.frame, self.lastHeatMapLayoutFrame)) {
         self.lastNodeLayoutSize = size;
-        lastHeatMapLayoutFrame = self.heatMap.frame;
+        self.lastHeatMapLayoutFrame = self.heatMap.frame;
         [self initNodeLayer];
     }
 }

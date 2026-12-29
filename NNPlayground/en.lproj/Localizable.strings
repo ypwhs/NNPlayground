@@ -69,6 +69,8 @@
 "save.confirm" = "Save";
 "save.generating" = "Generating image...";
 "save.success" = "Saved to Photos";
+"save.failed" = "Failed to save to Photos. Please try again.";
+"save.permission_denied" = "Unable to save to Photos. Please allow photo library access in Settings.";
 
 /* Custom drawn dataset */
 "draw.entry_label" = "Draw Custom Dataset";
