@@ -137,6 +137,34 @@ static void NNPSwizzledGetHeatData(id self, SEL _cmd) {
     [self flushMainQueueWithTimeout:1.0];
 }
 
+- (UIImage *)renderImageOfView:(UIView *)view {
+    if (view == nil || CGRectIsEmpty(view.bounds)) {
+        return nil;
+    }
+    [view layoutIfNeeded];
+    [CATransaction flush];
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat defaultFormat];
+    format.scale = 2.0;
+    format.opaque = NO;
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithBounds:view.bounds format:format];
+    return [renderer imageWithActions:^(UIGraphicsImageRendererContext *rendererContext) {
+        BOOL drew = [view drawViewHierarchyInRect:view.bounds afterScreenUpdates:YES];
+        if (!drew) {
+            [view.layer renderInContext:rendererContext.CGContext];
+        }
+    }];
+}
+
+- (void)attachPNGImage:(UIImage *)image named:(NSString *)name {
+    if (image == nil) {
+        return;
+    }
+    XCTAttachment *attachment = [XCTAttachment attachmentWithImage:image];
+    attachment.name = name;
+    attachment.lifetime = XCTAttachmentLifetimeKeepAlways;
+    [self addAttachment:attachment];
+}
+
 - (void)setUp {
     [super setUp];
     initColor();
@@ -281,8 +309,28 @@ static void NNPSwizzledGetHeatData(id self, SEL _cmd) {
                           @"离散化正负两端的基准颜色不应相同");
 
         discretize = true;
+        [(id<NNPConcurrencyTestViewController>)host getHeatData];
+        [self flushMainQueueWithTimeout:1.0];
+        // 等待 backgroundLayer.contents 默认 0.25s 隐式动画完成，并用模型层渲染抓取真实二值离散画面
+        [self pumpMainRunLoopFor:0.35];
+
+        UIView *heatMap = [host valueForKey:@"heatMap"];
+        [heatMap layoutIfNeeded];
+        [CATransaction flush];
+        UIGraphicsImageRendererFormat *heatFormat = [UIGraphicsImageRendererFormat defaultFormat];
+        heatFormat.scale = 2.0;
+        heatFormat.opaque = YES;
+        UIGraphicsImageRenderer *heatRenderer = [[UIGraphicsImageRenderer alloc] initWithBounds:heatMap.bounds
+                                                                                         format:heatFormat];
+        UIImage *screenHeatImage = [heatRenderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+            [heatMap.layer renderInContext:ctx.CGContext];
+        }];
+        [self attachPNGImage:screenHeatImage named:@"bug-discretize-screen.png"];
+
         [(id<NNPConcurrencyTestViewController>)host generateBigOutputImage];
         [self flushMainQueueWithTimeout:1.0];
+
+        [self attachPNGImage:bigOutputImage named:@"bug-discretize-export.png"];
 
         XCTAssertNotNil(bigOutputImage, @"generateBigOutputImage 应生成非空输出图像");
         XCTAssertEqual(bigOutputImageWidth, 512, @"导出大图边长应为 512");
@@ -306,6 +354,7 @@ static void NNPSwizzledGetHeatData(id self, SEL _cmd) {
                        nonDiscreteCount, totalPixels, firstUnexpectedPixel, positiveColorValue, negativeColorValue);
     } @finally {
         discretize = originalDiscretize;
+        [(id<NNPConcurrencyTestViewController>)host getHeatData];
         if (hud != nil && hud != previousHud) {
             [hud hideAnimated:NO];
         }
@@ -325,6 +374,8 @@ static void NNPSwizzledGetHeatData(id self, SEL _cmd) {
 
     @try {
         testHud = [MBProgressHUD showHUDAddedTo:host.view animated:NO];
+        testHud.mode = MBProgressHUDModeAnnularDeterminate;
+        testHud.progress = 1.0f;
         hud = testHud;
 
         NSString *customDomain = @"NNPlaygroundMockPhotosErrorDomain";
@@ -338,6 +389,11 @@ static void NNPSwizzledGetHeatData(id self, SEL _cmd) {
                                                    didFinishSavingWithError:mockError
                                                                 contextInfo:NULL];
         [self flushMainQueueWithTimeout:2.0];
+
+        [testHud setNeedsLayout];
+        [testHud layoutIfNeeded];
+        UIView *captureRoot = host.view.window ?: host.view;
+        [self attachPNGImage:[self renderImageOfView:captureRoot] named:@"bug-save-error-hud.png"];
 
         NSString *displayedText = testHud.label.text;
         XCTAssertGreaterThan(displayedText.length, (NSUInteger)0,
@@ -375,7 +431,16 @@ static void NNPSwizzledGetHeatData(id self, SEL _cmd) {
     XCTAssertNotNil(backgroundLayer, @"未获取到 heatMap.backgroundLayer");
 
     @try {
-        [self flushMainQueueWithTimeout:1.0];
+        // 先抓取一张正常的原始热力图作为前后对比证据
+        [(id<NNPConcurrencyTestViewController>)host getHeatData];
+        [self flushMainQueueWithTimeout:2.0];
+        id beforeContents = backgroundLayer.contents;
+        if (beforeContents != nil &&
+            CFGetTypeID((__bridge CFTypeRef)beforeContents) == CGImageGetTypeID()) {
+            UIImage *beforeImage = [UIImage imageWithCGImage:(__bridge CGImageRef)beforeContents];
+            [self attachPNGImage:beforeImage named:@"bug-race-before.png"];
+        }
+
         backgroundLayer.contents = nil;
 
         // 从后台队列调用 getHeatData，同时主线程在信号量上阻塞，
@@ -417,6 +482,8 @@ static void NNPSwizzledGetHeatData(id self, SEL _cmd) {
                        @"heatMap.backgroundLayer.contents 应为 CGImageRef");
 
         CGImageRef cgImage = (__bridge CGImageRef)contents;
+        [self attachPNGImage:[UIImage imageWithCGImage:cgImage] named:@"bug-race-corrupted.png"];
+
         size_t imgWidth = CGImageGetWidth(cgImage);
         size_t imgHeight = CGImageGetHeight(cgImage);
         XCTAssertGreaterThan(imgWidth, (size_t)0);

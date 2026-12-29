@@ -12,10 +12,12 @@
 @property (nonatomic) CGFloat subNodeButtonY;
 @property (nonatomic, strong) UISlider *setRatioSlider;
 @property (nonatomic, strong) UIButton *learningRateButton;
+@property (nonatomic, strong) UIView *learningRateDropView;
 @property (nonatomic, copy) NSArray<UIButton *> *addNodeButton;
 @property (nonatomic, copy) NSArray<UIButton *> *subNodeButton;
 - (NSInteger)setSpacing:(UISlider *)sender total:(float)total;
 - (void)Regenerate:(UIButton *)sender;
+- (void)learningRateDrop:(UIButton *)sender;
 @end
 
 @protocol DropDownButtonBugTesting <NSObject>
@@ -84,6 +86,40 @@ static UITableView *FindFirstTableView(UIView *root) {
     return nil;
 }
 
+static UIImage *RenderViewSnapshot(UIView *view) {
+    if (!view || view.bounds.size.width <= 0 || view.bounds.size.height <= 0) {
+        return nil;
+    }
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat defaultFormat];
+    format.scale = 2.0;
+    format.opaque = NO;
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:view.bounds.size format:format];
+    return [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+        if (view.window != nil || [view isKindOfClass:[UIWindow class]]) {
+            BOOL ok = [view drawViewHierarchyInRect:view.bounds afterScreenUpdates:YES];
+            if (!ok) {
+                [view.layer renderInContext:ctx.CGContext];
+            }
+        } else {
+            [view.layer renderInContext:ctx.CGContext];
+        }
+    }];
+}
+
+static void AttachPNGSnapshot(XCTestCase *testCase, UIImage *image, NSString *name) {
+    if (!image || name.length == 0) {
+        return;
+    }
+    NSData *pngData = UIImagePNGRepresentation(image);
+    if (!pngData) {
+        return;
+    }
+    XCTAttachment *attachment = [XCTAttachment attachmentWithData:pngData uniformTypeIdentifier:@"public.png"];
+    attachment.name = name;
+    attachment.lifetime = XCTAttachmentLifetimeKeepAlways;
+    [testCase addAttachment:attachment];
+}
+
 @interface UIAndSettingsBugTests : XCTestCase
 @end
 
@@ -141,6 +177,12 @@ static UITableView *FindFirstTableView(UIView *root) {
     UIView *dropDownContainer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 320, 240)];
     UIView *dropDownView = [[dropDownClass alloc] initWithFrame:dropDownContainer.bounds];
     UITableView *dropDownTable = nil;
+    UIWindow *hostWindow = host.view.window;
+    UIUserInterfaceStyle originalWindowStyle = hostWindow ? hostWindow.overrideUserInterfaceStyle : UIUserInterfaceStyleUnspecified;
+    UIView *spreadBackdrop = nil;
+    UIView<SpreadViewBugTesting> *spreadViewForSnapshot = nil;
+    UIView *openedDropView = nil;
+    UIView *editorHostContainer = nil;
     @try {
         [dropDownContainer addSubview:dropDownView];
         [dropDownContainer layoutIfNeeded];
@@ -152,6 +194,70 @@ static UITableView *FindFirstTableView(UIView *root) {
         XCTAssertNotNil(dropDownButton, @"SpreadView 应包含 learningRateButton 下拉按钮");
         XCTAssertTrue([dropDownButton respondsToSelector:@selector(fillColor)], @"DropDownButton 应公开 fillColor 属性");
         UIColor *buttonFillColor = [(id<DropDownButtonBugTesting>)dropDownButton fillColor];
+
+        // 采集深色模式下的三张实拍证据图：主界面、展开下拉菜单、手绘数据编辑器
+        if (hostWindow != nil) {
+            hostWindow.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+            [hostWindow setNeedsLayout];
+            [hostWindow layoutIfNeeded];
+            [host.view setNeedsLayout];
+            [host.view layoutIfNeeded];
+            [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.08]];
+            AttachPNGSnapshot(self, RenderViewSnapshot(hostWindow), @"bug-darkmode-main.png");
+
+            // 临时挂载 SpreadView 并展开 learningRateDropView，展示深色模式下“白按钮 + 黑下拉列表”
+            spreadBackdrop = [[UIView alloc] initWithFrame:hostWindow.bounds];
+            spreadBackdrop.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.55];
+            spreadBackdrop.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+            [hostWindow addSubview:spreadBackdrop];
+
+            spreadViewForSnapshot = [self loadFreshSpreadView];
+            spreadViewForSnapshot.frame = spreadBackdrop.bounds;
+            spreadViewForSnapshot.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+            [spreadBackdrop addSubview:spreadViewForSnapshot];
+            [spreadBackdrop layoutIfNeeded];
+            [spreadViewForSnapshot layoutIfNeeded];
+
+            if ([spreadViewForSnapshot respondsToSelector:@selector(learningRateDrop:)]) {
+                [spreadViewForSnapshot learningRateDrop:spreadViewForSnapshot.learningRateButton];
+                openedDropView = [spreadViewForSnapshot valueForKey:@"learningRateDropView"];
+                [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.35]];
+                UITableView *openedTable = openedDropView ? FindFirstTableView(openedDropView) : nil;
+                [openedTable reloadData];
+                [openedTable layoutIfNeeded];
+                [hostWindow layoutIfNeeded];
+            }
+            AttachPNGSnapshot(self, RenderViewSnapshot(hostWindow), @"bug-darkmode-dropdown.png");
+
+            [openedDropView removeFromSuperview];
+            openedDropView = nil;
+            [spreadViewForSnapshot removeFromSuperview];
+            spreadViewForSnapshot = nil;
+            [spreadBackdrop removeFromSuperview];
+            spreadBackdrop = nil;
+
+            // 临时渲染 CustomDatasetViewController（760x420 横屏），展示深色背景与白底主界面的割裂
+            editorHostContainer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 760, 420)];
+            editorHostContainer.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+            customNav.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+            customNav.view.frame = editorHostContainer.bounds;
+            customNav.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+            [editorHostContainer addSubview:customNav.view];
+            [hostWindow addSubview:editorHostContainer];
+            editorHostContainer.center = CGPointMake(CGRectGetMidX(hostWindow.bounds), CGRectGetMidY(hostWindow.bounds));
+            [editorHostContainer setNeedsLayout];
+            [editorHostContainer layoutIfNeeded];
+            [customNav.view setNeedsLayout];
+            [customNav.view layoutIfNeeded];
+            [customVC.view setNeedsLayout];
+            [customVC.view layoutIfNeeded];
+            [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.08]];
+            AttachPNGSnapshot(self, RenderViewSnapshot(customNav.view), @"bug-darkmode-editor.png");
+
+            [customNav.view removeFromSuperview];
+            [editorHostContainer removeFromSuperview];
+            editorHostContainer = nil;
+        }
 
         NSArray<NSDictionary *> *checks = @[
             @{@"name": @"主界面 ViewController.view", @"color": host.view.backgroundColor ?: UIColor.clearColor},
@@ -184,7 +290,18 @@ static UITableView *FindFirstTableView(UIView *root) {
                       [darkItems componentsJoinedByString:@"、"],
                       [unresolvedItems componentsJoinedByString:@"、"]);
     } @finally {
+        [openedDropView removeFromSuperview];
+        [spreadViewForSnapshot removeFromSuperview];
+        [spreadBackdrop removeFromSuperview];
+        [customNav.view removeFromSuperview];
+        [editorHostContainer removeFromSuperview];
         [dropDownView removeFromSuperview];
+        if (hostWindow != nil) {
+            hostWindow.overrideUserInterfaceStyle = originalWindowStyle;
+            [hostWindow setNeedsLayout];
+            [hostWindow layoutIfNeeded];
+        }
+        [[NSRunLoop mainRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
     }
 }
 
@@ -284,6 +401,10 @@ static UITableView *FindFirstTableView(UIView *root) {
         CGRect sliderAfter = spreadView.setRatioSlider.frame;
         CGRect addAfter = addButtons[0].frame;
         CGRect subAfter = subButtons[0].frame;
+
+        // 衬半透明深底渲染放大后的 SpreadView，直观展示节点增减按钮未随滑条重排
+        container.backgroundColor = [UIColor colorWithWhite:0.08 alpha:0.88];
+        AttachPNGSnapshot(self, RenderViewSnapshot(container), @"bug-spread-relayout.png");
 
         XCTAssertGreaterThan(fabs(CGRectGetMinY(sliderAfter) - CGRectGetMinY(sliderBefore)), 1.0,
                              @"容器从 667x375 变为 950x670 后，锚点滑条 setRatioSlider.minY 应发生变化（before=%.1f, after=%.1f）",
