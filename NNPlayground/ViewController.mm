@@ -18,6 +18,9 @@ static CGRect lastHeatMapLayoutFrame = CGRectZero;
 @property (nonatomic) CGSize lastNodeLayoutSize;
 @property (nonatomic) BOOL didFinishInitialLayout;
 @property (nonatomic, strong) UIStackView *controlStack;
+@property (nonatomic, strong) UIButton *drawDatasetButton;
+@property (nonatomic) BOOL isCustomDatasetActive;
+@property (nonatomic) BOOL pendingCustomEditorPresentation;
 @end
 
 @implementation ViewController
@@ -77,7 +80,7 @@ bool discretize = false;
         double output = network->forwardProp(inputs, 2);
         loss += 0.5 * pow(output - testy[i], 2);
     }
-    testLoss = loss/testNum;
+    testLoss = testNum > 0 ? loss/testNum : 0;
     
     loss = 0;
     for (int i = 0; i < trainNum; i++) {
@@ -101,11 +104,15 @@ bool discretize = false;
 
 //**************************** Inputs ***************************
 const int DATA_NUM = 500;
+const int MAX_DATA_NUM = 1000;
 double inputs[] = {1, 1};
-double * rawx1 = new double[DATA_NUM];
-double * rawx2 = new double[DATA_NUM];
-double * rawy = new double[DATA_NUM];
+double * rawx1 = new double[MAX_DATA_NUM];
+double * rawx2 = new double[MAX_DATA_NUM];
+double * rawy = new double[MAX_DATA_NUM];
 double noise = 0;
+vector<double> customRawX1;
+vector<double> customRawX2;
+vector<double> customRawY;
 
 #define π 3.1415926
 
@@ -178,68 +185,157 @@ void dataset_spiral(){
     }
 }
 
-double * trainx1 = new double[DATA_NUM];
-double * trainx2 = new double[DATA_NUM];
-double * trainy = new double[DATA_NUM];
-double * testx1 = new double[DATA_NUM];
-double * testx2 = new double[DATA_NUM];
-double * testy = new double[DATA_NUM];
+double * trainx1 = new double[MAX_DATA_NUM];
+double * trainx2 = new double[MAX_DATA_NUM];
+double * trainy = new double[MAX_DATA_NUM];
+double * testx1 = new double[MAX_DATA_NUM];
+double * testx2 = new double[MAX_DATA_NUM];
+double * testy = new double[MAX_DATA_NUM];
 double ratioOfTrainingData = 0.5;
 
 int trainNum = 0;
 int testNum = 0;
 double lastRatio = 0.5, lastNoise = 0;
-enum Dataset{Circle, Xor, TwoGaussian, Spiral};
+enum Dataset{Circle, Xor, TwoGaussian, Spiral, Custom};
 Dataset dataset = Circle;
 
+static double clampCoord(double value) {
+    if (value < -0.99) return -0.99;
+    if (value > 0.99) return 0.99;
+    return value;
+}
+
+static void shuffleIndices(vector<int> &indices) {
+    int count = (int)indices.size();
+    for (int i = count - 1; i > 0; i--) {
+        int r = (int)floor(drand(0, i + 1));
+        if (r > i) r = i;
+        swap(indices[i], indices[r]);
+    }
+}
+
+static void shuffleSamples(double *x1, double *x2, double *y, int count) {
+    for (int i = count - 1; i > 0; i--) {
+        int r = (int)floor(drand(0, i + 1));
+        if (r > i) r = i;
+        swap(x1[i], x1[r]);
+        swap(x2[i], x2[r]);
+        swap(y[i], y[r]);
+    }
+}
+
 - (void)updateDataset{
-    switch (dataset) {
-        case Circle: {
-            dataset_circle();
-            break;
-        }
-        case Xor: {
-            dataset_xor();
-            break;
-        }
-        case TwoGaussian: {
-            dataset_twoGaussData();
-            break;
-        }
-        case Spiral: {
-            dataset_spiral();
-            break;
-        }
+    _runButton.isRunButton = true;
+    always = false;
+    [networkLock lock];
+    
+    if (dataset == Custom && customRawX1.size() < 2) {
+        dataset = Circle;
     }
     
-    //Fisher-Yates algorithm
-    for(int i = 0; i < DATA_NUM; i++){
-        int r = floor(drand(0, DATA_NUM));
-        double t1 = rawx1[i];
-        double t2 = rawx2[i];
-        double t3 = rawy[i];
-        rawx1[i] = rawx1[r];
-        rawx2[i] = rawx2[r];
-        rawy[i] = rawy[r];
-        rawx1[r] = t1;
-        rawx2[r] = t2;
-        rawy[r] = t3;
+    if (dataset == Custom) {
+        int total = (int)min((size_t)MAX_DATA_NUM, customRawX1.size());
+        vector<int> posIdx;
+        vector<int> negIdx;
+        for (int i = 0; i < total; i++) {
+            double jitter1 = noise > 0 ? drand(-1, 1) / 6.0 * noise : 0.0;
+            double jitter2 = noise > 0 ? drand(-1, 1) / 6.0 * noise : 0.0;
+            rawx1[i] = clampCoord(customRawX1[i] + jitter1);
+            rawx2[i] = clampCoord(customRawX2[i] + jitter2);
+            rawy[i] = customRawY[i] > 0 ? 1.0 : -1.0;
+            if (rawy[i] > 0) {
+                posIdx.push_back(i);
+            } else {
+                negIdx.push_back(i);
+            }
+        }
+        
+        // 按类别分层洗牌与切分，确保小样本下每类尽量同时覆盖训练与测试集
+        shuffleIndices(posIdx);
+        shuffleIndices(negIdx);
+        trainNum = 0;
+        testNum = 0;
+        auto splitGroup = [&](const vector<int> &group) {
+            int n = (int)group.size();
+            if (n == 0) return;
+            int nTrain = n == 1 ? 1 : (int)llround(ratioOfTrainingData * n);
+            if (n >= 2) {
+                if (nTrain < 1) nTrain = 1;
+                if (nTrain > n - 1) nTrain = n - 1;
+            }
+            for (int i = 0; i < nTrain; i++) {
+                int src = group[i];
+                trainx1[trainNum] = rawx1[src];
+                trainx2[trainNum] = rawx2[src];
+                trainy[trainNum] = rawy[src];
+                trainNum++;
+            }
+            for (int i = nTrain; i < n; i++) {
+                int src = group[i];
+                testx1[testNum] = rawx1[src];
+                testx2[testNum] = rawx2[src];
+                testy[testNum] = rawy[src];
+                testNum++;
+            }
+        };
+        splitGroup(posIdx);
+        splitGroup(negIdx);
+        shuffleSamples(trainx1, trainx2, trainy, trainNum);
+        shuffleSamples(testx1, testx2, testy, testNum);
+    } else {
+        switch (dataset) {
+            case Circle: {
+                dataset_circle();
+                break;
+            }
+            case Xor: {
+                dataset_xor();
+                break;
+            }
+            case TwoGaussian: {
+                dataset_twoGaussData();
+                break;
+            }
+            case Spiral: {
+                dataset_spiral();
+                break;
+            }
+            case Custom:
+                break;
+        }
+        
+        //Fisher-Yates algorithm
+        for(int i = 0; i < DATA_NUM; i++){
+            int r = floor(drand(0, DATA_NUM));
+            double t1 = rawx1[i];
+            double t2 = rawx2[i];
+            double t3 = rawy[i];
+            rawx1[i] = rawx1[r];
+            rawx2[i] = rawx2[r];
+            rawy[i] = rawy[r];
+            rawx1[r] = t1;
+            rawx2[r] = t2;
+            rawy[r] = t3;
+        }
+        
+        trainNum = ratioOfTrainingData * DATA_NUM;
+        testNum = DATA_NUM - trainNum;
+        for(int i = 0; i < trainNum; i++){
+            trainx1[i] = rawx1[i];
+            trainx2[i] = rawx2[i];
+            trainy[i] = rawy[i];
+        }
+        
+        for(int i = 0; i < testNum; i++){
+            testx1[i] = rawx1[trainNum + i];
+            testx2[i] = rawx2[trainNum + i];
+            testy[i] = rawy[trainNum + i];
+        }
     }
+    [networkLock unlock];
     
-    trainNum = ratioOfTrainingData * DATA_NUM;
-    testNum = DATA_NUM - trainNum;
-    for(int i = 0; i < trainNum; i++){
-        trainx1[i] = rawx1[i];
-        trainx2[i] = rawx2[i];
-        trainy[i] = rawy[i];
-    }
-    
-    for(int i = 0; i < testNum; i++){
-        testx1[i] = rawx1[trainNum + i];
-        testx2[i] = rawx2[trainNum + i];
-        testy[i] = rawy[trainNum + i];
-    }
-    
+    self.isCustomDatasetActive = (dataset == Custom);
+    [self updateDrawDatasetButtonStyle];
     [self reset];
 }
 
@@ -462,10 +558,11 @@ double trainLoss = 0, testLoss = 0;
         double output = network->forwardProp(inputs, 2);
         loss += 0.5 * pow(output - testy[i], 2);
     }
-    testLoss = loss/testNum;
+    testLoss = testNum > 0 ? loss/testNum : 0;
     
     loss = 0;
     int trainEpoch = 0;
+    int effectiveBatch = (trainNum > 0 && batch > trainNum) ? trainNum : MAX(1, batch);
     //进行trainBatch轮训练
     for(int n = 0; n < trainBatch; n++){
         for (int i = 0; i < trainNum; i++) {
@@ -475,13 +572,17 @@ double trainLoss = 0, testLoss = 0;
             network->backProp(trainy[i]);
             loss += 0.5 * pow(output - trainy[i], 2);
             trainEpoch++;
-            if((trainEpoch+1)%batch==0){
+            if (trainEpoch % effectiveBatch == 0) {
                 network->updateWeights(learningRate, regularizationRate);
             }
         }
+        // 每轮结束冲刷剩余累计梯度，避免小样本不足一个 batch 时权重不更新
+        if (trainNum > 0) {
+            network->updateWeights(learningRate, regularizationRate);
+        }
     }
     epoch += trainBatch;
-    trainLoss = loss/trainNum/trainBatch;
+    trainLoss = (trainNum > 0 && trainBatch > 0) ? loss/trainNum/trainBatch : 0;
     
     double tmp1 = trainLoss, tmp2 = testLoss;
     [self ui:^{
@@ -593,6 +694,17 @@ int maxfps = 120;
         dataset = Spiral;
         [strongSelf updateDataset];
     };
+    _spreadView.setCustomData = ^{
+        if (customRawX1.size() >= 2 && dataset != Custom) {
+            dataset = Custom;
+            [strongSelf.spreadView selectCustomDatasetButton];
+            [strongSelf updateDataset];
+        } else {
+            strongSelf.pendingCustomEditorPresentation = YES;
+            [strongSelf.spreadView hide];
+        }
+    };
+    [self refreshCustomDatasetThumbnail];
     
     //下拉菜单
     _spreadView.setLearningRate = ^(NSInteger num){
@@ -648,6 +760,7 @@ CGFloat screenScale = [UIScreen mainScreen].scale;
 - (void)viewDidLoad {
     [super viewDidLoad];
     initColor();
+    [self restoreSavedCustomDataset];
     dataset = Circle;
     [self updateDataset];
     [self initSpreadView];
@@ -663,6 +776,7 @@ CGFloat screenScale = [UIScreen mainScreen].scale;
     self.lastNodeLayoutSize = self.view.bounds.size;
     self.didFinishInitialLayout = YES;
     [self alignControlButtons];
+    [self setupDrawDatasetButton];
     __weak typeof(self) weakSelf = self;
     [self registerForTraitChanges:@[UITraitHorizontalSizeClass.class, UITraitVerticalSizeClass.class]
                       withHandler:^(__kindof id<UITraitEnvironment> traitEnvironment, UITraitCollection *previousCollection) {
@@ -798,6 +912,238 @@ NSMutableArray<NSNumber *> *hiddenSubviewStates = nil;
     }
     hiddenSubviewStates = nil;
     [self initNodeLayer];
+    if (self.pendingCustomEditorPresentation) {
+        self.pendingCustomEditorPresentation = NO;
+        [self presentCustomDatasetEditor];
+    }
+}
+
+- (void)setupDrawDatasetButton {
+    if (self.drawDatasetButton) return;
+    UIButton *showTestBtn = nil;
+    UIButton *discretizeBtn = nil;
+    for (UIView *subview in self.view.subviews) {
+        if (![subview isKindOfClass:[UIButton class]]) continue;
+        UIButton *button = (UIButton *)subview;
+        NSArray<NSString *> *actions = [button actionsForTarget:self forControlEvent:UIControlEventTouchUpInside];
+        if ([actions containsObject:@"showTestData:"]) {
+            showTestBtn = button;
+        } else if ([actions containsObject:@"changeDiscretize:"]) {
+            discretizeBtn = button;
+        }
+    }
+    if (!showTestBtn || !discretizeBtn) return;
+
+    // 仅解除 showTestBtn.trailing 与 heatMap 的绑定，保留两个复选框之间的等右/等左约束
+    NSMutableArray<NSLayoutConstraint *> *obsolete = [NSMutableArray array];
+    for (NSLayoutConstraint *constraint in self.view.constraints) {
+        BOOL matchesForward = (constraint.firstItem == showTestBtn && constraint.firstAttribute == NSLayoutAttributeTrailing && constraint.secondItem == self.heatMap);
+        BOOL matchesReverse = (constraint.secondItem == showTestBtn && constraint.secondAttribute == NSLayoutAttributeTrailing && constraint.firstItem == self.heatMap);
+        if (matchesForward || matchesReverse) {
+            [obsolete addObject:constraint];
+        }
+    }
+    [NSLayoutConstraint deactivateConstraints:obsolete];
+
+    // 保障英文 "Show Test Data" 与粗体字号在 120pt 宽度内完整显示不裁切
+    for (UIButton *checkbox in @[showTestBtn, discretizeBtn]) {
+        checkbox.titleLabel.adjustsFontSizeToFitWidth = YES;
+        checkbox.titleLabel.minimumScaleFactor = 0.82;
+        checkbox.titleLabel.lineBreakMode = NSLineBreakByClipping;
+    }
+
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:15 weight:UIImageSymbolWeightSemibold];
+    UIImage *icon = [UIImage systemImageNamed:@"hand.draw" withConfiguration:config];
+    if (!icon) {
+        icon = [UIImage systemImageNamed:@"scribble.variable" withConfiguration:config];
+    }
+    [button setImage:icon forState:UIControlStateNormal];
+    button.layer.cornerRadius = 18;
+    button.layer.shadowColor = [UIColor blackColor].CGColor;
+    button.layer.shadowOpacity = 0.14;
+    button.layer.shadowRadius = 2.5;
+    button.layer.shadowOffset = CGSizeMake(0, 1);
+    button.accessibilityIdentifier = @"drawDatasetButton";
+    button.accessibilityLabel = NSLocalizedString(@"draw.entry_label", nil);
+    button.translatesAutoresizingMaskIntoConstraints = NO;
+    [button addTarget:self action:@selector(presentCustomDatasetEditor) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:button];
+    self.drawDatasetButton = button;
+
+    UILayoutGuide *checkboxBand = [[UILayoutGuide alloc] init];
+    [self.view addLayoutGuide:checkboxBand];
+    [NSLayoutConstraint activateConstraints:@[
+        [checkboxBand.topAnchor constraintEqualToAnchor:showTestBtn.topAnchor],
+        [checkboxBand.bottomAnchor constraintEqualToAnchor:discretizeBtn.bottomAnchor],
+        [button.widthAnchor constraintEqualToConstant:36],
+        [button.heightAnchor constraintEqualToConstant:36],
+        [button.trailingAnchor constraintEqualToAnchor:self.heatMap.trailingAnchor],
+        [button.centerYAnchor constraintEqualToAnchor:checkboxBand.centerYAnchor],
+        [showTestBtn.trailingAnchor constraintEqualToAnchor:button.leadingAnchor constant:-4],
+    ]];
+    [self updateDrawDatasetButtonStyle];
+}
+
+- (void)updateDrawDatasetButtonStyle {
+    if (!self.drawDatasetButton) return;
+    UIColor *activeBlue = [UIColor colorWithRed:8/256.0 green:119/256.0 blue:189/256.0 alpha:1.0];
+    UIColor *accentDark = [UIColor colorWithRed:24/255.0 green:61/255.0 blue:78/255.0 alpha:1.0];
+    if (self.isCustomDatasetActive) {
+        self.drawDatasetButton.backgroundColor = [activeBlue colorWithAlphaComponent:0.10];
+        self.drawDatasetButton.tintColor = activeBlue;
+        self.drawDatasetButton.layer.borderColor = activeBlue.CGColor;
+        self.drawDatasetButton.layer.borderWidth = 1.6;
+    } else {
+        self.drawDatasetButton.backgroundColor = [UIColor whiteColor];
+        self.drawDatasetButton.tintColor = accentDark;
+        self.drawDatasetButton.layer.borderColor = [[UIColor blackColor] colorWithAlphaComponent:0.22].CGColor;
+        self.drawDatasetButton.layer.borderWidth = 1.2;
+    }
+}
+
+- (void)restoreSavedCustomDataset {
+    NSDictionary<NSString *, NSArray<NSNumber *> *> *saved = [CustomDatasetHelper loadSavedPoints];
+    if (!saved) return;
+    NSArray<NSNumber *> *sx1 = saved[@"x1"];
+    NSArray<NSNumber *> *sx2 = saved[@"x2"];
+    NSArray<NSNumber *> *sy = saved[@"y"];
+    if (!sx1 || !sx2 || !sy || sx1.count != sx2.count || sx1.count != sy.count || sx1.count < 2) {
+        return;
+    }
+    customRawX1.clear();
+    customRawX2.clear();
+    customRawY.clear();
+    NSUInteger count = MIN(sx1.count, (NSUInteger)CustomDatasetHelper.maxPointCount);
+    for (NSUInteger i = 0; i < count; i++) {
+        customRawX1.push_back(clampCoord(sx1[i].doubleValue));
+        customRawX2.push_back(clampCoord(sx2[i].doubleValue));
+        customRawY.push_back(sy[i].doubleValue > 0 ? 1.0 : -1.0);
+    }
+}
+
+- (void)refreshCustomDatasetThumbnail {
+    NSMutableArray<NSNumber *> *nx1 = [NSMutableArray arrayWithCapacity:customRawX1.size()];
+    NSMutableArray<NSNumber *> *nx2 = [NSMutableArray arrayWithCapacity:customRawX2.size()];
+    NSMutableArray<NSNumber *> *ny = [NSMutableArray arrayWithCapacity:customRawY.size()];
+    for (size_t i = 0; i < customRawX1.size(); i++) {
+        [nx1 addObject:@(customRawX1[i])];
+        [nx2 addObject:@(customRawX2[i])];
+        [ny addObject:@(customRawY[i])];
+    }
+    UIImage *thumb = [CustomDatasetHelper renderThumbnailWithX1:nx1 x2:nx2 y:ny size:200];
+    [_spreadView updateCustomDatasetThumbnail:thumb];
+}
+
+- (void)presentCustomDatasetEditor {
+    if (self.presentedViewController != nil) {
+        return;
+    }
+    if (always) {
+        always = false;
+        _runButton.isRunButton = true;
+    }
+    NSMutableArray<NSNumber *> *nx1 = [NSMutableArray arrayWithCapacity:customRawX1.size()];
+    NSMutableArray<NSNumber *> *nx2 = [NSMutableArray arrayWithCapacity:customRawX2.size()];
+    NSMutableArray<NSNumber *> *ny = [NSMutableArray arrayWithCapacity:customRawY.size()];
+    for (size_t i = 0; i < customRawX1.size(); i++) {
+        [nx1 addObject:@(customRawX1[i])];
+        [nx2 addObject:@(customRawX2[i])];
+        [ny addObject:@(customRawY[i])];
+    }
+    __weak typeof(self) weakSelf = self;
+    UINavigationController *editor = [CustomDatasetViewController makeNavigationControllerWithInitialX1:nx1 initialX2:nx2 initialY:ny onApply:^(NSArray<NSNumber *> *x1, NSArray<NSNumber *> *x2, NSArray<NSNumber *> *y, BOOL autoTrain) {
+        [weakSelf applyCustomDatasetWithX1:x1 x2:x2 y:y autoTrain:autoTrain];
+    }];
+    [self presentViewController:editor animated:YES completion:nil];
+}
+
+- (void)applyCustomDatasetWithX1:(NSArray<NSNumber *> *)x1
+                              x2:(NSArray<NSNumber *> *)x2
+                               y:(NSArray<NSNumber *> *)y
+                       autoTrain:(BOOL)autoTrain {
+    if (x1.count < 2 || x1.count != x2.count || x1.count != y.count) {
+        return;
+    }
+    [networkLock lock];
+    customRawX1.clear();
+    customRawX2.clear();
+    customRawY.clear();
+    NSUInteger count = MIN(x1.count, (NSUInteger)MAX_DATA_NUM);
+    for (NSUInteger i = 0; i < count; i++) {
+        double vx1 = x1[i].doubleValue;
+        double vx2 = x2[i].doubleValue;
+        double vy = y[i].doubleValue;
+        if (!isfinite(vx1) || !isfinite(vx2) || !isfinite(vy)) continue;
+        customRawX1.push_back(clampCoord(vx1));
+        customRawX2.push_back(clampCoord(vx2));
+        customRawY.push_back(vy > 0 ? 1.0 : -1.0);
+    }
+    [networkLock unlock];
+    
+    if (customRawX1.size() < 2) {
+        return;
+    }
+    
+    [CustomDatasetHelper savePointsWithX1:x1 x2:x2 y:y];
+    [self refreshCustomDatasetThumbnail];
+    [_spreadView selectCustomDatasetButton];
+    dataset = Custom;
+    [self updateDataset];
+    
+    if (autoTrain) {
+        [self runNN:_runButton];
+    }
+}
+
++ (NSDictionary<NSString *, NSNumber *> *)verifyCustomDatasetLearningForX1:(NSArray<NSNumber *> *)x1
+                                                                        x2:(NSArray<NSNumber *> *)x2
+                                                                         y:(NSArray<NSNumber *> *)y
+                                                                    epochs:(NSInteger)epochs {
+    int count = (int)MIN(MIN(x1.count, x2.count), y.count);
+    if (count < 2 || epochs < 1) {
+        return @{@"initialLoss": @0, @"finalLoss": @0, @"accuracy": @0};
+    }
+    int shape[3] = {2, 6, 1};
+    Network *net = new Network(shape, 3, Tanh, None);
+    double sample[2] = {0, 0};
+    auto evalLossAndAcc = [&](double &outAcc) -> double {
+        double totalLoss = 0;
+        int correct = 0;
+        for (int i = 0; i < count; i++) {
+            sample[0] = x1[i].doubleValue;
+            sample[1] = x2[i].doubleValue;
+            double target = y[i].doubleValue > 0 ? 1.0 : -1.0;
+            double out = net->forwardProp(sample, 2);
+            totalLoss += 0.5 * pow(out - target, 2);
+            if ((out >= 0 ? 1.0 : -1.0) == target) correct++;
+        }
+        outAcc = (double)correct / (double)count;
+        return totalLoss / (double)count;
+    };
+    double initAcc = 0;
+    double initialLoss = evalLossAndAcc(initAcc);
+    int effectiveBatch = MIN(10, count);
+    double lr = 0.08;
+    int stepCount = 0;
+    for (NSInteger ep = 0; ep < epochs; ep++) {
+        for (int i = 0; i < count; i++) {
+            sample[0] = x1[i].doubleValue;
+            sample[1] = x2[i].doubleValue;
+            double target = y[i].doubleValue > 0 ? 1.0 : -1.0;
+            net->forwardProp(sample, 2);
+            net->backProp(target);
+            stepCount++;
+            if (stepCount % effectiveBatch == 0) {
+                net->updateWeights(lr, 0.0);
+            }
+        }
+        net->updateWeights(lr, 0.0);
+    }
+    double finalAcc = 0;
+    double finalLoss = evalLossAndAcc(finalAcc);
+    delete net;
+    return @{@"initialLoss": @(initialLoss), @"finalLoss": @(finalLoss), @"accuracy": @(finalAcc)};
 }
 
 - (CGFloat)nodeStartX {

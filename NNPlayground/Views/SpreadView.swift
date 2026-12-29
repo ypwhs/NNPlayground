@@ -66,21 +66,35 @@ import UIKit
     var setExclusiveOrData: (() -> Void)?
     var setGaussianData: (() -> Void)?
     var setSpiralData: (() -> Void)?
+    @objc var setCustomData: (() -> Void)?
     
     @IBOutlet weak var setCircleButton: SelectDataButton!
     @IBOutlet weak var setExclusiveOrButton: SelectDataButton!
     @IBOutlet weak var setGaussianButton: SelectDataButton!
     @IBOutlet weak var setSpiralButton: SelectDataButton!
+    @objc let setCustomButton = SelectDataButton(type: .custom)
+    
+    private var setDataButtonWidthConstraint: NSLayoutConstraint?
+    private var datasetSpacingConstraints: [NSLayoutConstraint] = []
+    private var dataTitleLabelRef: UILabel?
+    private var cachedCustomThumbnail: UIImage?
+    private var hasExplicitDatasetSelection = false
+    
     func resetAlpha(_ sender: SelectDataButton) {
-        let setDataButtons = [setCircleButton,setExclusiveOrButton,setGaussianButton,setSpiralButton]
+        hasExplicitDatasetSelection = true
+        let setDataButtons: [SelectDataButton?] = [setCircleButton, setExclusiveOrButton, setGaussianButton, setSpiralButton, setCustomButton]
         for i in setDataButtons {
-            if i == sender {
-                i?.isChosen = true
-            }
-            else {
-                i?.isChosen = false
-            }
+            i?.isChosen = (i == sender)
         }
+    }
+    
+    @objc func updateCustomDatasetThumbnail(_ image: UIImage) {
+        cachedCustomThumbnail = image
+        setCustomButton.setBackgroundImage(image, for: .normal)
+    }
+    
+    @objc func selectCustomDatasetButton() {
+        resetAlpha(setCustomButton)
     }
     
     @IBAction func setCircle(_ sender: SelectDataButton) {
@@ -98,6 +112,9 @@ import UIKit
     @IBAction func setSpiral(_ sender: SelectDataButton) {
         setSpiralData?()
         resetAlpha(sender)
+    }
+    @objc func setCustom(_ sender: SelectDataButton) {
+        setCustomData?()
     }
     
     // MARK: - UISlider
@@ -439,13 +456,51 @@ import UIKit
     
     func makeUI() {
         
-        setCircleButton.isChosen = true
+        if !hasExplicitDatasetSelection {
+            setCircleButton.isChosen = true
+        }
+        
+        // 配置第 5 个手绘数据集按钮，保持单列纵向排列在螺旋按钮正下方
+        setCustomButton.translatesAutoresizingMaskIntoConstraints = false
+        setCustomButton.accessibilityIdentifier = "reviewCustomData"
+        setCustomButton.accessibilityLabel = NSLocalizedString("draw.entry_label", comment: "")
+        let initialThumb = cachedCustomThumbnail ?? CustomDatasetHelper.renderThumbnail(x1: [], x2: [], y: [], size: 200)
+        cachedCustomThumbnail = initialThumb
+        setCustomButton.setBackgroundImage(initialThumb, for: .normal)
+        setCustomButton.addTarget(self, action: #selector(setCustom(_:)), for: .touchUpInside)
+        addSubview(setCustomButton)
         
         let setDataButtonWidth = NSLayoutConstraint(item: setCircleButton!, attribute: .width, relatedBy: .equal, toItem: nil, attribute: .notAnAttribute, multiplier: 1, constant: buttonWidth + 10)
+        setDataButtonWidthConstraint = setDataButtonWidth
         let addLayerButtonWidth = NSLayoutConstraint(item: addLayerButton!, attribute: .width, relatedBy: .equal, toItem: nil, attribute: .notAnAttribute, multiplier: 1, constant: buttonWidth)
-        NSLayoutConstraint.activate([setDataButtonWidth,addLayerButtonWidth])
+        let customConstraints: [NSLayoutConstraint] = [
+            setCustomButton.leadingAnchor.constraint(equalTo: setSpiralButton.leadingAnchor),
+            setCustomButton.widthAnchor.constraint(equalTo: setCircleButton.widthAnchor),
+            setCustomButton.heightAnchor.constraint(equalTo: setCustomButton.widthAnchor),
+        ]
+        let customTop = setCustomButton.topAnchor.constraint(equalTo: setSpiralButton.bottomAnchor, constant: 8)
+        NSLayoutConstraint.activate([setDataButtonWidth, addLayerButtonWidth, customTop] + customConstraints)
+        
+        // 收集数据集按钮纵向间距约束，供 layoutSubviews 根据可用高度自适应缩放
+        datasetSpacingConstraints = [customTop]
+        for constraint in constraints {
+            if constraint.firstAttribute == .top && constraint.secondAttribute == .bottom {
+                let isDatasetPair =
+                    (constraint.firstItem === setGaussianButton && constraint.secondItem === setCircleButton) ||
+                    (constraint.firstItem === setExclusiveOrButton && constraint.secondItem === setGaussianButton) ||
+                    (constraint.firstItem === setSpiralButton && constraint.secondItem === setExclusiveOrButton) ||
+                    (constraint.firstItem === setCircleButton && constraint.secondItem is UILabel)
+                if isDatasetPair {
+                    datasetSpacingConstraints.append(constraint)
+                    if constraint.firstItem === setCircleButton, let titleLabel = constraint.secondItem as? UILabel {
+                        dataTitleLabelRef = titleLabel
+                    }
+                }
+            }
+        }
         
         self.layoutIfNeeded()
+        updateDatasetButtonsLayoutIfNeeded()
         
         subNodeButtonY = setRatioSlider.frame.minY
         for i in 0...5 {
@@ -474,6 +529,42 @@ import UIKit
             label.layer.masksToBounds = false
         }
         
+    }
+    
+    private func updateDatasetButtonsLayoutIfNeeded() {
+        guard let widthConstraint = setDataButtonWidthConstraint,
+              let titleLabel = dataTitleLabelRef,
+              bounds.height > 0 else { return }
+        let topY = titleLabel.frame.maxY
+        guard topY > 0 else { return }
+        let bottomMargin = max(safeAreaInsets.bottom, 12) + 8
+        let availableHeight = bounds.height - topY - bottomMargin
+        let spacing: CGFloat = availableHeight < 250 ? 6 : 8
+        let titleGap: CGFloat = availableHeight < 250 ? 8 : 10
+        let maxSide = buttonWidth + 10
+        let rawSide = (availableHeight - titleGap - spacing * 4) / 5.0
+        let side = max(30, min(maxSide, floor(rawSide)))
+        
+        var changed = false
+        if abs(widthConstraint.constant - side) > 0.5 {
+            widthConstraint.constant = side
+            changed = true
+        }
+        for constraint in datasetSpacingConstraints {
+            let target: CGFloat = (constraint.firstItem === setCircleButton) ? titleGap : spacing
+            if abs(constraint.constant - target) > 0.5 {
+                constraint.constant = target
+                changed = true
+            }
+        }
+        if changed {
+            setNeedsLayout()
+        }
+    }
+    
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        updateDatasetButtonsLayoutIfNeeded()
     }
     
 }
