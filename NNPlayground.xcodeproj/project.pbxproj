@@ -19,6 +19,9 @@
 		A19CD74D1CC89D5300E8CDF9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A19CD74C1CC89D5300E8CDF9 /* Assets.xcassets */; };
 		A19CD7501CC89D5300E8CDF9 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = A19CD74E1CC89D5300E8CDF9 /* LaunchScreen.storyboard */; };
 		A19CD75B1CC89D5300E8CDF9 /* NNPlaygroundTests.m in Sources */ = {isa = PBXBuildFile; fileRef = A19CD75A1CC89D5300E8CDF9 /* NNPlaygroundTests.m */; };
+		A1B2C3D42D40000200AA1104 /* ConcurrencyAndLifecycleBugTests.mm in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42D40000100AA1104 /* ConcurrencyAndLifecycleBugTests.mm */; };
+		A1B2C3D42D40000400AA1104 /* MathAndPerformanceBugTests.mm in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42D40000300AA1104 /* MathAndPerformanceBugTests.mm */; };
+		A1B2C3D42D40000600AA1104 /* UIAndSettingsBugTests.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42D40000500AA1104 /* UIAndSettingsBugTests.m */; };
 		A19CD7661CC89D5300E8CDF9 /* NNPlaygroundUITests.m in Sources */ = {isa = PBXBuildFile; fileRef = A19CD7651CC89D5300E8CDF9 /* NNPlaygroundUITests.m */; };
 		A19CD7791CC89DE700E8CDF9 /* Node.mm in Sources */ = {isa = PBXBuildFile; fileRef = A19CD7741CC89DE700E8CDF9 /* Node.mm */; };
 		A19CD77A1CC89DE700E8CDF9 /* Network.mm in Sources */ = {isa = PBXBuildFile; fileRef = A19CD7761CC89DE700E8CDF9 /* Network.mm */; };
@@ -83,6 +86,9 @@
 		A19CD7511CC89D5300E8CDF9 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A19CD7561CC89D5300E8CDF9 /* NNPlaygroundTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NNPlaygroundTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A19CD75A1CC89D5300E8CDF9 /* NNPlaygroundTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = NNPlaygroundTests.m; sourceTree = "<group>"; };
+		A1B2C3D42D40000100AA1104 /* ConcurrencyAndLifecycleBugTests.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = ConcurrencyAndLifecycleBugTests.mm; sourceTree = "<group>"; };
+		A1B2C3D42D40000300AA1104 /* MathAndPerformanceBugTests.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = MathAndPerformanceBugTests.mm; sourceTree = "<group>"; };
+		A1B2C3D42D40000500AA1104 /* UIAndSettingsBugTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = UIAndSettingsBugTests.m; sourceTree = "<group>"; };
 		A19CD75C1CC89D5300E8CDF9 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A19CD7611CC89D5300E8CDF9 /* NNPlaygroundUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NNPlaygroundUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A19CD7651CC89D5300E8CDF9 /* NNPlaygroundUITests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = NNPlaygroundUITests.m; sourceTree = "<group>"; };
@@ -212,6 +218,9 @@
 			isa = PBXGroup;
 			children = (
 				A19CD75A1CC89D5300E8CDF9 /* NNPlaygroundTests.m */,
+				A1B2C3D42D40000100AA1104 /* ConcurrencyAndLifecycleBugTests.mm */,
+				A1B2C3D42D40000300AA1104 /* MathAndPerformanceBugTests.mm */,
+				A1B2C3D42D40000500AA1104 /* UIAndSettingsBugTests.m */,
 				A19CD75C1CC89D5300E8CDF9 /* Info.plist */,
 			);
 			path = NNPlaygroundTests;
@@ -445,6 +454,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				A19CD75B1CC89D5300E8CDF9 /* NNPlaygroundTests.m in Sources */,
+				A1B2C3D42D40000200AA1104 /* ConcurrencyAndLifecycleBugTests.mm in Sources */,
+				A1B2C3D42D40000400AA1104 /* MathAndPerformanceBugTests.mm in Sources */,
+				A1B2C3D42D40000600AA1104 /* UIAndSettingsBugTests.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -661,7 +673,7 @@
 				CODE_SIGN_ENTITLEMENTS = NNPlayground/NNPlayground.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 2026.12.2801;
+				CURRENT_PROJECT_VERSION = 2026.12.29;
 				DEVELOPMENT_TEAM = W26WBSVK66;
 				EXCLUDED_ARCHS = "";
 				INFOPLIST_FILE = NNPlayground/Info.plist;
@@ -673,7 +685,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 2026.12.28;
+				MARKETING_VERSION = 2026.12.29;
 				ONLY_ACTIVE_ARCH = YES;
 				OTHER_LDFLAGS = "";
 				PRODUCT_BUNDLE_IDENTIFIER = com.yangpeiwen.NNPlayground2;
@@ -699,7 +711,7 @@
 				CODE_SIGN_ENTITLEMENTS = NNPlayground/NNPlayground.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 2026.12.2801;
+				CURRENT_PROJECT_VERSION = 2026.12.29;
 				DEVELOPMENT_TEAM = W26WBSVK66;
 				EXCLUDED_ARCHS = "";
 				INFOPLIST_FILE = NNPlayground/Info.plist;
@@ -711,7 +723,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 2026.12.28;
+				MARKETING_VERSION = 2026.12.29;
 				ONLY_ACTIVE_ARCH = YES;
 				OTHER_LDFLAGS = "";
 				PRODUCT_BUNDLE_IDENTIFIER = com.yangpeiwen.NNPlayground2;

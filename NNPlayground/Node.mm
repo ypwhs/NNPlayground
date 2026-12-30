@@ -52,36 +52,60 @@ Node::~Node(){
     delete[] outputBitmap;
 }
 
-//获取图像
+static CGColorSpaceRef sharedNodeRGBColorSpace(void) {
+    static CGColorSpaceRef colorSpace = NULL;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        colorSpace = CGColorSpaceCreateDeviceRGB();
+    });
+    return colorSpace;
+}
+
+//获取图像（深拷贝当前像素缓冲区，确保解锁后不被后续写操作污染）
 UIImage * Node::getImage(){
-    CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
-    CGContextRef nodeBitmapContext = CGBitmapContextCreate(outputBitmap, imageWidth, imageWidth, 8, 4*imageWidth, colorSpace, kCGBitmapByteOrder32Big | kCGImageAlphaNoneSkipLast);
-    CGColorSpaceRelease(colorSpace);
-    CGImageRef nodeImageRef = CGBitmapContextCreateImage(nodeBitmapContext);
-    CGContextRelease(nodeBitmapContext);
+    size_t byteCount = (size_t)imageWidth * (size_t)imageWidth * 4;
+    CFDataRef pixelData = CFDataCreate(kCFAllocatorDefault, (const UInt8 *)outputBitmap, byteCount);
+    CGDataProviderRef provider = CGDataProviderCreateWithCFData(pixelData);
+    CGImageRef nodeImageRef = CGImageCreate(imageWidth,
+                                            imageWidth,
+                                            8,
+                                            32,
+                                            4 * imageWidth,
+                                            sharedNodeRGBColorSpace(),
+                                            kCGBitmapByteOrder32Big | kCGImageAlphaNoneSkipLast,
+                                            provider,
+                                            NULL,
+                                            true,
+                                            kCGRenderingIntentDefault);
+    CGDataProviderRelease(provider);
+    CFRelease(pixelData);
     nodeImage = [UIImage imageWithCGImage:nodeImageRef];
     CGImageRelease(nodeImageRef);
     return nodeImage;
 }
 
-//更新结点可见性（隐藏层小于3时）
-void Node::updateVisibility(){
+bool Node::isVisuallyActive() const {
     double outputWeight = 0, inputWeight = 0;
-    for(int i = 0; i < outputs.size(); i++){
-        double weight = abs(outputs[i]->weight);
+    for(size_t i = 0; i < outputs.size(); i++){
+        double weight = fabs(outputs[i]->weight);
         if(weight > outputWeight){
             outputWeight = weight;
         }
     }
-    
-    for(int i = 0; i < inputLinks.size(); i++){
-        double weight = abs(inputLinks[i]->weight);
+
+    for(size_t i = 0; i < inputLinks.size(); i++){
+        double weight = fabs(inputLinks[i]->weight);
         if(weight > inputWeight){
             inputWeight = weight;
         }
     }
-    
-    if(outputWeight * inputWeight < 1.5){
+
+    return (outputWeight * inputWeight >= 1.5);
+}
+
+//更新结点可见性（隐藏层小于3时）
+void Node::updateVisibility(){
+    if(!isVisuallyActive()){
         shadowLayer.backgroundColor = [UIColor clearColor].CGColor;
         nodeLayer.borderColor = [[UIColor blackColor] colorWithAlphaComponent:0.2].CGColor;
         triangleLayer.fillColor = [[UIColor blackColor] colorWithAlphaComponent:0.2].CGColor;

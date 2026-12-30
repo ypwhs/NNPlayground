@@ -69,6 +69,8 @@
 "save.confirm" = "确定";
 "save.generating" = "生成图像中";
 "save.success" = "成功保存到相册";
+"save.failed" = "保存失败，请稍后重试";
+"save.permission_denied" = "无法保存到相册，请在系统设置中允许访问照片权限";
 
 /* 手绘数据分布 */
 "draw.entry_label" = "手绘数据分布";

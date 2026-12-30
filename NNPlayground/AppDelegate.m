@@ -8,6 +8,10 @@
 
 #import "AppDelegate.h"
 
+@protocol NNPTrainingPausable <NSObject>
+- (void)pauseTraining;
+@end
+
 @interface AppDelegate ()
 
 @end
@@ -97,6 +101,30 @@
     }];
 }
 
+- (void)pauseTrainingInScene:(UIScene *)scene {
+    if ([scene isKindOfClass:[UIWindowScene class]]) {
+        UIWindowScene *windowScene = (UIWindowScene *)scene;
+        for (UIWindow *window in windowScene.windows) {
+            UIViewController *root = window.rootViewController;
+            if ([root respondsToSelector:@selector(pauseTraining)]) {
+                [(id<NNPTrainingPausable>)root pauseTraining];
+            }
+        }
+    }
+    UIViewController *root = self.window.rootViewController;
+    if ([root respondsToSelector:@selector(pauseTraining)]) {
+        [(id<NNPTrainingPausable>)root pauseTraining];
+    }
+}
+
+- (void)sceneWillResignActive:(UIScene *)scene {
+    [self pauseTrainingInScene:scene];
+}
+
+- (void)sceneDidEnterBackground:(UIScene *)scene {
+    [self pauseTrainingInScene:scene];
+}
+
 - (void)sceneDidBecomeActive:(UIScene *)scene {
     if (![scene isKindOfClass:[UIWindowScene class]]) return;
     // 新的激活周期允许重试此前在后台或切换中未能完成的方向请求。
@@ -135,14 +163,29 @@
     return YES;
 }
 
+- (void)pauseTrainingForApplication:(UIApplication *)application {
+    for (UIScene *scene in application.connectedScenes) {
+        if (![scene isKindOfClass:[UIWindowScene class]]) continue;
+        UIWindowScene *windowScene = (UIWindowScene *)scene;
+        for (UIWindow *window in windowScene.windows) {
+            UIViewController *root = window.rootViewController;
+            if ([root respondsToSelector:@selector(pauseTraining)]) {
+                [(id<NNPTrainingPausable>)root pauseTraining];
+            }
+        }
+    }
+    UIViewController *root = self.window.rootViewController;
+    if ([root respondsToSelector:@selector(pauseTraining)]) {
+        [(id<NNPTrainingPausable>)root pauseTraining];
+    }
+}
+
 - (void)applicationWillResignActive:(UIApplication *)application {
-    // Sent when the application is about to move from active to inactive state. This can occur for certain types of temporary interruptions (such as an incoming phone call or SMS message) or when the user quits the application and it begins the transition to the background state.
-    // Use this method to pause ongoing tasks, disable timers, and throttle down OpenGL ES frame rates. Games should use this method to pause the game.
+    [self pauseTrainingForApplication:application];
 }
 
 - (void)applicationDidEnterBackground:(UIApplication *)application {
-    // Use this method to release shared resources, save user data, invalidate timers, and store enough application state information to restore your application to its current state in case it is terminated later.
-    // If your application supports background execution, this method is called instead of applicationWillTerminate: when the user quits.
+    [self pauseTrainingForApplication:application];
 }
 
 - (void)applicationWillEnterForeground:(UIApplication *)application {

@@ -35,6 +35,7 @@ class DropDownView: UIView {
         view.rowHeight = 60
         view.isScrollEnabled = true
         view.separatorStyle = .none
+        view.backgroundColor = .white
         view.register(UINib(nibName: "DropDownCell", bundle: nil), forCellReuseIdentifier: "DropDownCell")
         return view
     }()
@@ -148,6 +149,8 @@ extension DropDownView: UITableViewDataSource, UITableViewDelegate {
     
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "DropDownCell") as! DropDownCell
+        cell.backgroundColor = .white
+        cell.contentView.backgroundColor = .white
         cell.detailLabel.text = labelName[(indexPath as NSIndexPath).row]
         if (indexPath as NSIndexPath).row == labelIsSelected {
             cell.isSelectedImage.isHidden = false

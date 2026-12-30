@@ -20,38 +20,43 @@ import UIKit
     
     var regenerate: (() -> Void)?
     @IBAction func Regenerate(_ sender: UIButton) {
-        regenerate?()
-        //setData
-        setCircleData?()
+        // 仅静默同步界面为默认值，统一由 regenerate 回调执行一次模型重置
         resetAlpha(setCircleButton)
         
-        //slider
+        // slider
         setRatioSlider.setValue(0.5, animated: true)
-        setRatioAction(setRatioSlider)
+        setRatioLabel.text = String(format: NSLocalizedString("set train data", comment: "训练数据百分比"), 5)
         
         setNoiseSlider.setValue(0, animated: true)
-        setNoiseAction(setNoiseSlider)
+        setNoiseLabel.text = String(format: NSLocalizedString("set noise", comment: "噪声"), 0)
         
-        setBatchSizeSlider.setValue(0.333333333, animated: true)
-        setBatchSizeAction(setBatchSizeSlider)
+        setBatchSizeSlider.setValue(9.0 / 29.0, animated: true)
+        setBatchSizeLabel.text = String(format: NSLocalizedString("set batch size", comment: "batch size"), 10)
         
-        //addLayer
-        layers = 2
-        for i in 1...5 {
-            addNodeButton[i].isHidden = true
-            subNodeButton[i].isHidden = true
+        // layers & node buttons
+        layers = 3
+        addLayerButton.isEnabled = true
+        subLayerButton.isEnabled = true
+        addLayerLabel.text = String(format: NSLocalizedString("set hidden layer", comment: "Hidden Layer"), 1)
+        for i in 0...5 {
+            let isHidden = (i != 0)
+            addNodeButton[i].isHidden = isHidden
+            subNodeButton[i].isHidden = isHidden
+            addNodeButton[i].isEnabled = true
+            subNodeButton[i].isEnabled = true
         }
-        addLayerAction(addLayerButton)
         
-        //dropDown
-        learningRateDropView.showSelectedLabel?("0.03", 5)
+        // dropDown
+        learningRateButton.setTitle("0.03", for: .normal)
         learningRateDropView.labelIsSelected = 5
-        activationDropView.showSelectedLabel?("Tanh", 1)
+        activationButton.setTitle("Tanh", for: .normal)
         activationDropView.labelIsSelected = 1
-        regularizationDropView.showSelectedLabel?("None", 0)
+        regularizationButton.setTitle("None", for: .normal)
         regularizationDropView.labelIsSelected = 0
-        regularizationRateDropView.showSelectedLabel?("0", 0)
+        regularizationRateButton.setTitle("0", for: .normal)
         regularizationRateDropView.labelIsSelected = 0
+        
+        regenerate?()
     }
     
     // MARK: - 使用说明
@@ -130,9 +135,10 @@ import UIKit
     @IBOutlet weak var setBatchSizeLabel: UILabel!
     
     func setSpacing(_ sender: EasySlider, total: Float) -> Int {
-        let spacing = (sender.maximumValue - sender.minimumValue)/total
-        let num = Int(sender.value/spacing)
-        sender.setValue(Float(num)*spacing, animated: true)
+        let spacing = (sender.maximumValue - sender.minimumValue) / total
+        let rawNum = Int(((sender.value - sender.minimumValue) / spacing).rounded())
+        let num = min(Int(total), max(0, rawNum))
+        sender.setValue(sender.minimumValue + Float(num) * spacing, animated: true)
         return num
     }
     
@@ -562,9 +568,33 @@ import UIKit
         }
     }
     
+    private func updateNodeButtonsLayout() {
+        let sliderY = setRatioSlider.frame.minY
+        guard sliderY > 0 else { return }
+        subNodeButtonY = sliderY
+        let datasetResolved = setCircleButton.frame.width > 0 && setCircleButton.frame.width <= buttonWidth + 10.5
+        let minAllowedX = setCircleButton.frame.maxX + 16
+        let needsHorizontalShift = datasetResolved && subNodeButton[0].frame.origin.x < minAllowedX
+        let spacing = subNodeButton[0].frame.width + 20
+        for i in 0...5 {
+            var subFrame = subNodeButton[i].frame
+            var addFrame = addNodeButton[i].frame
+            if needsHorizontalShift {
+                let targetX = minAllowedX + CGFloat(i) * spacing
+                subFrame.origin.x = targetX
+                addFrame.origin.x = targetX
+            }
+            subFrame.origin.y = subNodeButtonY
+            addFrame.origin.y = subNodeButtonY + 2 * buttonWidth
+            subNodeButton[i].frame = subFrame
+            addNodeButton[i].frame = addFrame
+        }
+    }
+    
     override func layoutSubviews() {
         super.layoutSubviews()
         updateDatasetButtonsLayoutIfNeeded()
+        updateNodeButtonsLayout()
     }
     
 }

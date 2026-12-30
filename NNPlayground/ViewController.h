@@ -27,6 +27,8 @@
 @property (weak, nonatomic) IBOutlet UIButton *configureButton;
 @property (weak, nonatomic) IBOutlet UILabel *speedUpLabel;
 
+- (void)pauseTraining;
+
 @end
 
 #endif

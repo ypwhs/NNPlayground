@@ -61,6 +61,7 @@ public:
     void updateBitmapPixel(int x1, int x2, double value, bool discretize);
     UIImage * nodeImage;
     UIImage * getImage();
+    bool isVisuallyActive() const;
     void updateVisibility();
     
     CALayer * nodeLayer = [[CALayer alloc] init];   //结点层（HeatMap）
